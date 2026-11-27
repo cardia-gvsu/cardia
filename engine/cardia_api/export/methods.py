@@ -81,24 +81,40 @@ def paragraph_a(results: list[dict], summary: dict, label: str) -> str:
 
 def paragraph_b(results: list[dict], summary: dict, label: str) -> str:
     models = _models(results)
-    forest = _model_ref(models, "dbscan_rf/dbscan_rf.joblib", "a random forest")
     lo, hi = UNSURE
-    text = [
-        _slices_sentence(len(results), label, summary),
-        _shared_front_end(models),
-        (
+    features = (
+        "the same 22 per-pixel features as Method A (CIE L*a*b* colour, also averaged over tissue-only "
+        "neighbourhoods at four scales; saturation, value and chromaticity; local texture; edge strength; and "
+        "distance from the slice edge)"
+    )
+    n_members = sum(f.startswith("dbscan_rf/dbscan_rf_seed") for f in models)
+    if n_members or "dbscan_rf/dbscan_rf.joblib" not in models:  # model 2.x: an ensemble of forests
+        n = n_members or 10
+        forests = _model_ref(models, "dbscan_rf/dbscan_rf.json", f"the average of {n} random forests")
+        method = (
             f"Infarct was then identified with Method B (DBSCAN + random forest): every tissue pixel was given a "
-            f"probability of infarction by {forest} of 150 trees on the same 22 per-pixel features as Method A "
-            f"(CIE L*a*b* colour, also averaged over tissue-only neighbourhoods at four scales; saturation, value and "
-            f"chromaticity; local texture; edge strength; and distance from the slice edge). The forest was trained "
+            f"probability of infarction by {forests} of 150 trees each, on {features}. Each forest was trained once, "
+            f"before use, with its own random seed, on pixels labelled by DBSCAN density clustering of the colours of "
+            f"30 slices from 8 guinea pig hearts: the palest dense colour group was labelled infarct and the reddest "
+            f"living. DBSCAN's settings (colour scale, neighbourhood radius, minimum group size and how pixels were "
+            f"matched to the groups) were chosen separately for each forest by grid search for the best agreement "
+            f"with a grey-level threshold reference on those hearts. The forests are not retrained. Pixels with an "
+            f"average probability of 0.5 or more were counted as infarct; pixels between {lo:g} and {hi:g} were "
+            f"reported as unsure."
+        )
+    else:  # results stored by model 1.0.0 (one forest)
+        forest = _model_ref(models, "dbscan_rf/dbscan_rf.joblib", "a random forest")
+        method = (
+            f"Infarct was then identified with Method B (DBSCAN + random forest): every tissue pixel was given a "
+            f"probability of infarction by {forest} of 150 trees on {features}. The forest was trained "
             f"once, before use, on pixels labelled by DBSCAN density clustering of the colours of 30 slices from 8 "
             f"guinea pig hearts: the palest dense colour group was labelled infarct and the reddest living. DBSCAN's "
             f"settings (colour scale, neighbourhood radius, minimum group size and how pixels were matched to the "
             f"groups) were chosen by grid search for the best agreement with a grey-level threshold reference on "
             f"those hearts. The forest is not retrained. Pixels with a probability of 0.5 or more were counted as "
             f"infarct; pixels between {lo:g} and {hi:g} were reported as unsure."
-        ),
-    ]
+        )
+    text = [_slices_sentence(len(results), label, summary), _shared_front_end(models), method]
     if RANGE_SHOWN["b"]:
         text.append(
             f"The reported range counts pixels with a probability of {hi:g} or more, with uncertain holes "
