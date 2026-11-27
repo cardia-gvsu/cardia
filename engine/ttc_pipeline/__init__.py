@@ -21,7 +21,8 @@ from .pipeline import FrontEnd, run_front_end
 from .read import parse_name, read_rgb
 from .tissue import TissueMask, tissue_mask
 
-PIPELINE_VERSION = "0.6.0"  # 0.6.0: Method B is DBSCAN + RF; the stain ratio is Method C. A unchanged
+PIPELINE_VERSION = "0.7.0"  # 0.7.0: Method B is 10 averaged forests tuned on the engine's tissue. A, C unchanged
+# 0.6.0: Method B is DBSCAN + RF; the stain ratio is Method C. A unchanged
 
 __all__ = [
     "PIPELINE_VERSION",
