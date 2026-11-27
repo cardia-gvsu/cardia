@@ -35,11 +35,11 @@ from ttc_pipeline import (
     run_front_end,
 )
 from ttc_pipeline.color import lin_to_srgb, srgb_to_lin
-from ttc_pipeline.method_a import apply_cut, pixel_features, summarise_a
+from ttc_pipeline.method_a import pixel_features, summarise_a
 from ttc_pipeline.method_c import stain_maps, summarise_c
 
 from .method_a import fit_k_means_rf
-from .method_b import fit_dbscan_rf
+from .method_b import ensemble_probability, fit_ensemble
 from .study import REPO, read_out, study_scans
 
 OUT = REPO / "reference" / "phase0"
@@ -149,21 +149,23 @@ def load_study(scans, hole_model, forest, dbscan, stain):
 
 
 def held_out_forests(slices, dbscan):
-    """({heart: Method A forest trained on the other hearts}, {heart: Method B forest, likewise, with the DBSCAN
-    settings tuned on those hearts}), and each slice's held-out probabilities from both."""
+    """({heart: Method A forest trained on the other hearts}, {heart: Method B's forests, likewise: one per
+    ensemble seed, each with the DBSCAN settings tuned on those hearts for that seed}), and each slice's held-out
+    probabilities from both (Method B: the members' mean, as the app computes it)."""
     forests, forests_b = {}, {}
     feats = [s.features for s in slices]
-    settings = dbscan.info["leave_one_heart_out"]
+    settings = dbscan.info["leave_one_heart_out"]  # {heart: {seed: settings}}
     for h in sorted({s.heart for s in slices}):
         train = [i for i, s in enumerate(slices) if s.heart != h]
         _, rf = fit_k_means_rf(feats, train)
-        _, rf_b = fit_dbscan_rf(feats, train, settings[h])
-        rf.n_jobs = rf_b.n_jobs = 1
-        forests[h], forests_b[h] = rf, (rf_b, settings[h]["cut"])
+        rf.n_jobs = 1
+        members = [(rf_b, cut) for _, _, rf_b, cut in fit_ensemble(feats, train, settings[h])]
+        for rf_b, _ in members:
+            rf_b.n_jobs = 1
+        forests[h], forests_b[h] = rf, members
     for s in slices:
         s.p_held_out = forests[s.heart].predict_proba(s.features)[:, 1].astype(np.float32)
-        rf_b, cut = forests_b[s.heart]
-        s.p_b_held_out = apply_cut(rf_b.predict_proba(s.features)[:, 1], cut)
+        s.p_b_held_out = ensemble_probability(forests_b[s.heart], s.features)
     return forests, forests_b
 
 
@@ -300,14 +302,13 @@ def shadow_test(slices, forests, forests_b, stain):
         before_b = s.p_b_held_out >= 0.5
         mc = c_model(s, stain)
         before_c = c_held_out(s, stain).dead[s.tissue_a]
-        rf_b, cut_b = forests_b[s.heart]
         for lv in SHADOW_LEVELS:
             img, w = shade_image(s.norm, s.tissue_a, lv, SEED + i)
             zone = w[s.tissue_a] >= 0.5
             feats = pixel_features(img, s.tissue_a)
             after = forests[s.heart].predict_proba(feats)[:, 1] >= 0.5
             rows.append(_flips("a", lv, before_a[zone], after[zone]))
-            after_b = apply_cut(rf_b.predict_proba(feats)[:, 1], cut_b) >= 0.5
+            after_b = ensemble_probability(forests_b[s.heart], feats) >= 0.5
             rows.append(_flips("b", lv, before_b[zone], after_b[zone]))
             img_c, w_c = shade_image(s.rgb, s.tissue_a, lv, SEED + i)
             zone_c = w_c[s.tissue_a] >= 0.5
