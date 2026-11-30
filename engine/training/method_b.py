@@ -11,9 +11,18 @@
 2. DBSCAN with the winning settings labels pixels: palest dense group (L* - 1.5 a*) = dead, reddest = alive.
 3. Up to 2,000 labelled pixels per class per slice train a random forest (150 trees), as Method A's.
 
-Ref-1 (the professor's live cut-off inside the notebook's tissue) only chooses DBSCAN's settings. The forest
+Ref-1 (the professor's live cut-off inside the real tissue) only chooses DBSCAN's settings. The forest
 learns from DBSCAN's labels, never from Ref-1 directly.
+
+Since model 2.0.0 (2026-11-27) the shipped Method B is an ensemble: the recipe above is run once per seed in
+ENSEMBLE_SEEDS (each seed changes the pixel samples, the small forests and the final forest, so each picks its
+own settings), and the app averages the forests' dead probabilities. Settings are tuned and the forests trained
+on the same pixels, the engine's own tissue masks; Ref-1 scores a setting only where it has a label (`y_ok`).
+Across 10 seeds x 8 held-out hearts this removed every case of "no groups found" and, averaged, cut the
+seed-to-seed spread of a heart's infarct % from 2-6 to about 1-2 points (paper_experiments, 2026-11-27).
 """
+
+import contextlib
 
 import numpy as np
 import pandas as pd
@@ -23,10 +32,12 @@ from sklearn.neighbors import NearestNeighbors
 
 from ttc_pipeline.method_a import FEATURE_NAMES
 
+from . import method_a as _ma
 from .method_a import CLUSTER_PX_PER_SLICE, RF_PX_PER_CLASS_PER_SLICE, RF_SETTINGS, paleness
 
 LIVE, DEAD, IGN = 0, 1, -1
 SEED = 42
+ENSEMBLE_SEEDS = (42, 1, 2, 3, 4, 5, 6, 7, 8, 9)  # Method B 2.0.0: one tuned forest per seed, probabilities averaged
 DBSCAN_N_FIT = 15000  # pooled colours DBSCAN is fitted on
 DBSCAN_BIG = 0.02  # a group counts if it holds at least 2% of them
 DBSCAN_MIN_SEP_A = 10.0  # the reddest group must be at least this much redder (a*) than the palest
@@ -189,13 +200,17 @@ def _quick_rf_probs(L, features, train_idx, evX):
     return rf.predict_proba(evX)[:, list(rf.classes_).index(DEAD)]
 
 
-def tune_dbscan(features, y_ref, hearts, train_idx, log=print):
+def tune_dbscan(features, y_ref, hearts, train_idx, log=print, y_ok=None):
     """Notebook Step 37 on slices train_idx. `features`: per-slice (n x 22); `y_ref`: per-slice Ref-1 dead
-    (bool, same pixels); `hearts`: heart per slice. Returns {"grid", "stage2", "best"}."""
+    (bool, same pixels); `hearts`: heart per slice. `y_ok` (optional, per slice, bool): the pixels where Ref-1
+    has a label; settings are then scored on those pixels only, while DBSCAN still pools colours from every
+    pixel in `features` (the same pixels fit_dbscan_rf trains on). Without `y_ok` every pixel is scored, as in
+    the notebook. Returns {"grid", "stage2", "best"}."""
     rng = np.random.default_rng(SEED + 1)
     evX, evy, evh = [], [], []
     for i in train_idx:
-        j = rng.choice(len(features[i]), min(EVAL_PX, len(features[i])), replace=False)
+        pool_i = len(features[i]) if y_ok is None else np.flatnonzero(y_ok[i])
+        j = rng.choice(pool_i, min(EVAL_PX, len(features[i]) if y_ok is None else len(pool_i)), replace=False)
         evX.append(features[i][j])
         evy.append(y_ref[i][j])
         evh.append(np.full(len(j), hearts[i]))
@@ -271,3 +286,47 @@ def fit_dbscan_rf(features, idx, best):
                 ys.append(np.full(len(j), c))
     rf = RandomForestClassifier(**RF_SETTINGS).fit(np.vstack(Xs), np.concatenate(ys))
     return labeller, rf
+
+
+# ---------- Method B 2.0.0: one forest per seed, averaged ----------
+
+
+@contextlib.contextmanager
+def seeded(seed):
+    """Run Method B's (and K-Means') training code with every random draw tied to `seed`.
+
+    The recipe keeps its seed as module constants (SEED here and in method_a), as the default of
+    pooled_colours, and in RF_SETTINGS (one dict, shared with method_a). All of them are switched for the
+    duration and restored afterwards. With seed 42 nothing changes."""
+    saved = (SEED, _ma.SEED, pooled_colours.__defaults__, _ma.pooled_colours.__defaults__, RF_SETTINGS["random_state"])
+    g = globals()
+    try:
+        g["SEED"], _ma.SEED = seed, seed
+        pooled_colours.__defaults__ = (seed,)
+        _ma.pooled_colours.__defaults__ = (seed,)
+        RF_SETTINGS["random_state"] = seed
+        yield
+    finally:
+        g["SEED"], _ma.SEED = saved[0], saved[1]
+        pooled_colours.__defaults__, _ma.pooled_colours.__defaults__ = saved[2], saved[3]
+        RF_SETTINGS["random_state"] = saved[4]
+
+
+def fit_ensemble(features, idx, settings_by_seed):
+    """One Method B forest per seed, each with its own tuned settings: [(seed, labeller, forest, cut)]."""
+    members = []
+    for seed, best in settings_by_seed.items():
+        with seeded(int(seed)):
+            labeller, rf = fit_dbscan_rf(features, idx, best)
+        members.append((int(seed), labeller, rf, float(best["cut"])))
+    return members
+
+
+def ensemble_probability(forests_and_cuts, X):
+    """Mean of the members' dead probabilities, each mapped by its own cut-off first (as the app does)."""
+    from ttc_pipeline.method_a import apply_cut
+
+    total = np.zeros(len(X), np.float64)
+    for rf, cut in forests_and_cuts:
+        total += apply_cut(rf.predict_proba(X)[:, list(rf.classes_).index(DEAD)], cut)
+    return (total / len(forests_and_cuts)).astype(np.float32)
