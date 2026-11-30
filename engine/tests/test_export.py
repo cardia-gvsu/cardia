@@ -129,6 +129,24 @@ def test_methods_text_names_versions_and_cut_offs(heart):
     assert not any(word in (a["text"] + b["text"] + c["text"]).lower() for word in ("claude", "ai-generated"))
 
 
+def test_methods_text_b_names_the_ensemble_for_model_2(heart):
+    """Model 2.0.0 results list ten member forests and dbscan_rf.json: the paragraph cites the ensemble."""
+    stain = StainRatioModel.from_info(
+        {"model_version": "1.0.0", "sigma": 2.0, "edge_px": 17,
+         "cuts": {k: {"fraction_of_living_stain": 0.5, "s": 0.3, "tint": 35.0} for k in ("low", "dead", "high")}}
+    )  # fmt: skip
+    models = [
+        {"file": f"dbscan_rf/dbscan_rf_seed{s}.joblib", "version": "2.0.0", "sha256": "0" * 64} for s in range(10)
+    ]
+    models.append({"file": "dbscan_rf/dbscan_rf.json", "version": "2.0.0", "sha256": "e75e3b1e0000" + "0" * 52})
+    results = [{"mock": False, "models": models}] * 3
+    summary = {"pipeline_version": "0.6.0", "weighting": "tissue_area", "method_b": {"dead_pct": 40.0},
+               "method_c": {"dead_pct": 50.0}}  # fmt: skip
+    _, b, _ = methods_paragraphs(results, summary, "206", stain, headline="a")
+    assert "average of 10 random forests" in b["text"] and "version 2.0.0" in b["text"] and "e75e3b1e0000" in b["text"]
+    assert "own random seed" in b["text"] and "same 22 per-pixel features" in b["text"]
+
+
 def test_zip_bundle(client, heart):
     r = client.get(f"/api/v1/hearts/{heart['heart_key']}/export.zip", headers=AUTH)
     assert r.status_code == 200, r.text

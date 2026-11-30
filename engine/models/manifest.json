@@ -1,13 +1,49 @@
 {
   "description": "Every model file the engine loads, with its SHA-256. The engine refuses a file that is missing or differs.",
   "files": {
-    "dbscan_rf/dbscan_rf.joblib": {
-      "sha256": "32a1e3e7738180d09b6cf6c8fd87aa3247e2e015048665180458f0cee6f16935",
-      "model_version": "1.0.0"
-    },
     "dbscan_rf/dbscan_rf.json": {
-      "sha256": "d172b031996210639e7711ef82700bd2caa86eb04556ef655eb0c7f20b0f2b87",
-      "model_version": "1.0.0"
+      "sha256": "55f9eeac880f241d53295f615199011b64641baaffe811b6316d5ea6843a1597",
+      "model_version": "2.0.0"
+    },
+    "dbscan_rf/dbscan_rf_seed1.joblib": {
+      "sha256": "0eed79ad77b7023e1201ad1783b57988819ce7d3277e0b768a7abc9c3d2c8e83",
+      "model_version": "2.0.0"
+    },
+    "dbscan_rf/dbscan_rf_seed2.joblib": {
+      "sha256": "84ad3869cba5c69cb90b32c0ab9c46869db712cc12d92471b638eb7083c42244",
+      "model_version": "2.0.0"
+    },
+    "dbscan_rf/dbscan_rf_seed3.joblib": {
+      "sha256": "768251d2543edf467471766138b8a5c5fc322edeab2025a08e6201de1139cd55",
+      "model_version": "2.0.0"
+    },
+    "dbscan_rf/dbscan_rf_seed4.joblib": {
+      "sha256": "4331b08a7e0266d3f0c3a3eb69f3fac5036145320d26ffdefbf74982cf588187",
+      "model_version": "2.0.0"
+    },
+    "dbscan_rf/dbscan_rf_seed42.joblib": {
+      "sha256": "dc2cb4bfa4d05bcf4391ddac7064c100e128c44752e02f81633c6dc0618e9928",
+      "model_version": "2.0.0"
+    },
+    "dbscan_rf/dbscan_rf_seed5.joblib": {
+      "sha256": "eea59e183387f232d6fa53809f9d7c91f65a68478001c4dd764b0845742a7c07",
+      "model_version": "2.0.0"
+    },
+    "dbscan_rf/dbscan_rf_seed6.joblib": {
+      "sha256": "07cfe8226d9a479ba8ddd355c69e68cb54fbfee3a7c21006d3fa0cf4d28943e7",
+      "model_version": "2.0.0"
+    },
+    "dbscan_rf/dbscan_rf_seed7.joblib": {
+      "sha256": "f0b9017b88daf0d72c05cea89a1261b51037d12091f42c4b2fe03bcf3f22638d",
+      "model_version": "2.0.0"
+    },
+    "dbscan_rf/dbscan_rf_seed8.joblib": {
+      "sha256": "6efea1a9de417c1aacfe92b167eb56ddf20a71b57bd0f48e49a56ebc79871183",
+      "model_version": "2.0.0"
+    },
+    "dbscan_rf/dbscan_rf_seed9.joblib": {
+      "sha256": "263bee5388ebf38b732d3fb40c710744314318d0dd4826aa75407506f4455992",
+      "model_version": "2.0.0"
     },
     "holes/hole_model.joblib": {
       "sha256": "6a6e6b37fc099d6aaa249869e2f15ca617301efecf7a587b188e6dd91ace05e9",

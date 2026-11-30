@@ -3,11 +3,14 @@
 import numpy as np
 import pytest
 
+import training.method_a as ma
+import training.method_b as mb
 from training.export_method_b import NOTEBOOK_BEST
-from training.method_b import DEAD, IGN, LIVE, DBSCANTuned
+from training.method_b import DEAD, ENSEMBLE_SEEDS, IGN, LIVE, DBSCANTuned, seeded, tune_dbscan
 from ttc_pipeline import ModelFileError, load_dbscan_forest
-from ttc_pipeline.method_a import FEATURE_NAMES, UNSURE, summarise_a
+from ttc_pipeline.method_a import FEATURE_NAMES, UNSURE, apply_cut, summarise_a
 from ttc_pipeline.method_b import method_b
+from ttc_pipeline.models import read_manifest
 
 
 @pytest.fixture(scope="module")
@@ -18,18 +21,39 @@ def model():
         pytest.skip(f"no frozen Method B model: {e}")
 
 
-def test_the_frozen_forest_is_the_notebooks_recipe(model):
+def test_the_frozen_model_is_the_ten_seed_ensemble(model):
+    """Model 2.0.0: one forest per seed in ENSEMBLE_SEEDS, each with its own DBSCAN settings, tuned and trained on
+    the engine's tissue masks (training/export_method_b.py)."""
     info = model.info
+    assert info["model_version"] == "2.0.0"
     assert info["features"] == FEATURE_NAMES and info["dead_class"] == 1
-    # The tuning picked the notebook's own settings (dbscan_search notebook, Step 37 on all 8 hearts).
-    assert info["dbscan"]["same_as_notebook"] is True
-    d = info["dbscan"]
-    assert (d["colour_scale"], d["eps_percentile"], d["min_points"], d["groups"]) == ("s1", 2, 40, "extremes")
-    assert (d["matching"], d["example_rule"], d["cut"]) == ("group centre", "margin 0.6", 0.5)
-    roles = [g["role"] for g in d["groups_found"]]
-    assert roles.count("dead") == 1 and roles.count("alive") == 1
+    assert [m["seed"] for m in info["members"]] == list(ENSEMBLE_SEEDS) == info["ensemble"]["seeds"]
+    assert [seed for seed, _, _ in model.members] == list(ENSEMBLE_SEEDS)
+    manifest = read_manifest()["files"]
+    assert "dbscan_rf/dbscan_rf.joblib" not in manifest  # model 1.0.0's single forest is gone
+    for m in info["members"]:
+        assert manifest[m["file"]]["sha256"] == m["sha256"]
+        roles = [g["role"] for g in m["dbscan"]["groups_found"]]
+        assert set(roles) <= {"dead", "alive", "unlabelled"} and "dead" in roles and "alive" in roles
+        if m["settings"]["mode"] == "extremes":  # only the palest and the reddest group are labelled
+            assert roles.count("dead") == 1 and roles.count("alive") == 1
+        elif m["settings"]["mode"] == "split":  # every group is labelled, by its side of the paleness midpoint
+            assert "unlabelled" not in roles
+        assert 0 < m["cut"] < 1 and m["cut"] == m["settings"]["cut"]
     assert info["forest"]["n_estimators"] == 150 and info["forest"]["min_samples_leaf"] == 10
-    assert set(info["leave_one_heart_out"]) == {"108", "109", "119", "129", "206", "207", "208", "210"}
+    held_out = info["leave_one_heart_out"]
+    assert set(held_out) == {"108", "109", "119", "129", "206", "207", "208", "210"}
+    assert all(list(v) == [str(s) for s in ENSEMBLE_SEEDS] for v in held_out.values())
+
+
+def test_the_ensemble_is_the_mean_of_its_members(model):
+    """p = mean over members of each forest's probability mapped by its own cut; bit-identical on a second call."""
+    rng = np.random.default_rng(2)
+    X = rng.normal(size=(500, len(FEATURE_NAMES))).astype(np.float32)
+    want = np.mean([apply_cut(rf.predict_proba(X)[:, list(rf.classes_).index(1)], cut) for _, rf, cut in model.members],
+                   axis=0)  # fmt: skip
+    p = model.dead_probability(X)
+    assert np.allclose(p, want, atol=1e-6) and np.array_equal(p, model.dead_probability(X))
 
 
 def test_method_b_reads_slices_as_method_a_does(model):
@@ -55,3 +79,52 @@ def test_the_palest_dense_group_teaches_dead_and_the_reddest_alive():
     assert L.ok and L.n_groups == 2
     y = L.label(np.array([[85, 6, 19], [50, 32, 20], [67.5, 19, 19.5]], np.float32))
     assert y[0] == DEAD and y[1] == LIVE and y[2] == IGN  # halfway between: no example (margin 0.6)
+
+
+def test_seeded_switches_every_seed_and_restores_them():
+    before = (
+        mb.SEED,
+        ma.SEED,
+        mb.pooled_colours.__defaults__,
+        ma.pooled_colours.__defaults__,
+        mb.RF_SETTINGS["random_state"],
+    )
+    with seeded(7):
+        assert (mb.SEED, ma.SEED, mb.RF_SETTINGS["random_state"]) == (7, 7, 7)
+        assert mb.pooled_colours.__defaults__ == ma.pooled_colours.__defaults__ == (7,)
+    after = (
+        mb.SEED,
+        ma.SEED,
+        mb.pooled_colours.__defaults__,
+        ma.pooled_colours.__defaults__,
+        mb.RF_SETTINGS["random_state"],
+    )
+    assert after == before == (42, 42, (42,), (42,), 42)
+
+
+def _synthetic_slices(n_slices=4, n=1500):
+    """Two dense colour crowds (pale = dead, red = alive) at every colour scale, plus scattered pixels."""
+    rng = np.random.default_rng(0)
+    feats, ys, hearts = [], [], []
+    for i in range(n_slices):
+        dead = rng.random(n) < 0.4
+        noise = rng.random(n) < 0.15
+        X = rng.normal(0, 1, (n, len(FEATURE_NAMES))).astype(np.float32)
+        for k, name in enumerate(FEATURE_NAMES):
+            c = name.split("_")[0]
+            if c in ("L", "a", "b") and (name in ("L", "a", "b") or "_s" in name):
+                mu = {"L": (85, 45), "a": (5, 35), "b": (20, 15)}[c]
+                X[:, k] = np.where(dead, mu[0], mu[1]) + rng.normal(0, 1.5, n)
+                X[noise, k] = rng.uniform(0, 100, noise.sum())
+        feats.append(X)
+        ys.append(dead)
+        hearts.append(str(i // 2))
+    return feats, ys, hearts
+
+
+def test_scoring_only_where_ref1_exists_changes_nothing_when_it_exists_everywhere():
+    feats, ys, hearts = _synthetic_slices()
+    train = [0, 1, 2]
+    plain = tune_dbscan(feats, ys, hearts, train, log=lambda _: None)["best"]
+    every = tune_dbscan(feats, ys, hearts, train, log=lambda _: None, y_ok=[np.ones(len(y), bool) for y in ys])["best"]
+    assert plain is not None and plain == every

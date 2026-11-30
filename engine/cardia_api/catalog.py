@@ -29,7 +29,7 @@ def methods(stain: StainRatioModel) -> list[MethodInfo]:
             key="b",
             name=METHOD_NAMES["b"],
             kind="machine_learning",
-            dead_rule="probability of dead p ≥ 0.5 (frozen random forest on the same 22 pixel features, taught by DBSCAN)",
+            dead_rule="probability of dead p ≥ 0.5 (average of 10 frozen random forests on the same 22 pixel features, each taught by DBSCAN)",
             unsure_rule=FOREST_UNSURE,
             range_shown=RANGE_SHOWN["b"],
         ),

@@ -14,7 +14,7 @@ from pathlib import Path
 import numpy as np
 
 from .method_a import UNSURE, ForestModel, ForestResult, pixel_features, summarise_a
-from .method_b import load_dbscan_forest, method_b
+from .method_b import ForestEnsemble, load_dbscan_forest, method_b
 from .method_c import MethodC, StainRatioModel, method_c
 from .models import MANIFEST, MODELS_DIR, HoleModel, read_manifest, sha256_file
 from .pipeline import FrontEnd, run_front_end
@@ -30,7 +30,7 @@ class Models:
 
     holes: HoleModel
     forest: ForestModel  # Method A
-    dbscan: ForestModel  # Method B
+    dbscan: ForestEnsemble  # Method B: 10 forests, probabilities averaged
     stain: StainRatioModel  # Method C
     manifest_sha256: str
     files: dict  # the manifest's "files": {path: {sha256, model_version, ...}}
