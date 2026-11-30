@@ -34,7 +34,11 @@ def test_the_frozen_model_is_the_ten_seed_ensemble(model):
     for m in info["members"]:
         assert manifest[m["file"]]["sha256"] == m["sha256"]
         roles = [g["role"] for g in m["dbscan"]["groups_found"]]
-        assert roles.count("dead") == 1 and roles.count("alive") == 1
+        assert set(roles) <= {"dead", "alive", "unlabelled"} and "dead" in roles and "alive" in roles
+        if m["settings"]["mode"] == "extremes":  # only the palest and the reddest group are labelled
+            assert roles.count("dead") == 1 and roles.count("alive") == 1
+        elif m["settings"]["mode"] == "split":  # every group is labelled, by its side of the paleness midpoint
+            assert "unlabelled" not in roles
         assert 0 < m["cut"] < 1 and m["cut"] == m["settings"]["cut"]
     assert info["forest"]["n_estimators"] == 150 and info["forest"]["min_samples_leaf"] == 10
     held_out = info["leave_one_heart_out"]
