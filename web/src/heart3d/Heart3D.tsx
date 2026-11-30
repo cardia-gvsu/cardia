@@ -11,6 +11,8 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
 import { slab as tissueSlab } from '../landing/geometry';
 import { type Shared, ownUniforms, realHeartMaterial, tissueMaterial } from '../landing/tissue';
 import { CREDITS, type RealHeartKind, loadRealHeart } from './realHeart';
+import { SKIN_ALIGN } from './skinAlign';
+import { vertexPaint } from './skinPaint';
 import { MAX_FLAGS, MAX_PARTS, labelSkin, partAt, skinLevels } from './skinParts';
 import type { Scene } from '../learn/lesson';
 import { type Anim, LOOPING, VIEW_NAMES, VIEW_PARTS, shortName, viewOf } from '../heart/parts';
@@ -60,21 +62,8 @@ const COLOURS = {
 
 // ---------------------------------------------------------------------------------------------
 // The real hearts (realHeart.ts) as the visible skin: the realistic heart outside, the cut-open one
-// for inside views. Each is placed over the drawn model (whose parts stay, unseen, for pointing,
-// clicking and glowing highlights). Tuned by eye against model.ts.
-
-const SKIN_ALIGN: Record<'realistic' | 'interior', THREE.Matrix4> = {
-  realistic: new THREE.Matrix4().compose(
-    new THREE.Vector3(0.15, 1.76, -0.12),
-    new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, THREE.MathUtils.degToRad(-12))),
-    new THREE.Vector3(2.25, 2.25, 2.25),
-  ),
-  interior: new THREE.Matrix4().compose(
-    new THREE.Vector3(0, 1.55, 0),
-    new THREE.Quaternion().setFromEuler(new THREE.Euler(0, -Math.PI / 2, 0, 'ZYX')),
-    new THREE.Vector3(3.2, 3.2, 3.2),
-  ),
-};
+// for inside views. Each is placed over the drawn model (skinAlign.ts), whose parts stay, unseen, for
+// pointing, clicking and glowing highlights.
 
 /** The skin for this view, once loaded (null before, and if it can't load: the drawn heart shows). */
 function useSkin(kind: 'realistic' | 'interior' | null, own: Shared): THREE.Mesh | null {
@@ -101,7 +90,7 @@ function useSkin(kind: 'realistic' | 'interior' | null, own: Shared): THREE.Mesh
 
 function makeSkin(loaded: THREE.Mesh, kind: 'realistic' | 'interior', own: Shared): THREE.Mesh {
   // Which part each point of the model is, so highlights, pointing and labels use its own shape.
-  const { anchors } = labelSkin(loaded.geometry, SKIN_ALIGN[kind], kind);
+  const { anchors } = labelSkin(loaded.geometry, SKIN_ALIGN[kind], kind, kind === 'interior' ? vertexPaint(loaded.geometry, loaded.material) : null);
   const levels = { value: new Array<number>(MAX_PARTS).fill(0) };
   const flags = { value: new Array<number>(MAX_FLAGS).fill(0) };
   const material = realHeartMaterial(loaded.material as THREE.MeshStandardMaterial, SKIN_ALIGN[kind], undefined, undefined, own, {
