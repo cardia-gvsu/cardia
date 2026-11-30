@@ -556,9 +556,11 @@ varying vec3 vHeart;
 #ifdef SKIN_PARTS
 attribute float aPart;
 attribute float aFlags;
+attribute float aLadW;
 uniform float uPartLevel[MAX_PARTS];
 uniform float uFlagLevel[MAX_FLAGS];
 varying float vHl;
+varying float vLadT;
 #endif
 ${UNIFORMS_GLSL}
 ${NOISE}
@@ -585,13 +587,20 @@ vHeart = hp;
     if (mod(floor(aFlags / exp2(float(i))), 2.0) > 0.5) h = max(h, uFlagLevel[i]);
   }
   vHl = h;
+  // How far into the LAD's territory (realSkin.ts: 0.5 on its edge, 1 inside, 0 outside; 0 on a model
+  // without one): the muscle a blocked LAD starves.
+  vLadT = aLadW;
 }
 #endif
 {
   // Systole: atria first, then the ventricles squeeze and shorten; starved muscle barely moves.
   float tt = clamp(hp.y / LN_H, 0.0, 1.2);
   float vent = 1.0 - smoothstep(0.86, 0.98, tt);
+#ifdef SKIN_PARTS
+  float hypo = uIsch * smoothstep(0.4, 0.6, vLadT);
+#else
   float hypo = uIsch * lnFront(hp);
+#endif
   float sq = uBeatV * (1.0 - 0.9 * hypo) * vent;
   hp.xz *= 1.0 - 0.055 * sq * (0.55 + 0.45 * tt) - 0.04 * uBeatA * (1.0 - vent);
   hp.y -= 0.07 * uBeatV * min(tt, 0.95);
@@ -605,6 +614,7 @@ vec3 transformed = (uAlignInv * vec4(hp, 1.0)).xyz;`,
 varying vec3 vHeart;
 #ifdef SKIN_PARTS
 varying float vHl;
+varying float vLadT;
 uniform vec3 uHl;
 #endif
 ${UNIFORMS_GLSL}
@@ -638,9 +648,15 @@ float lnFront(vec3 p) {
     if (dv < 0.0) discard;
     totalEmissiveRadiance += uEdge * (1.0 - smoothstep(0.0, 0.05, dv)) * 1.6;
   }
-  // The starved territory: dusky, bluish, dull.
+  // The starved territory: dusky, bluish, dull. On a labelled model, the LAD's own territory, its edge
+  // roughened a little; otherwise the front of the left ventricle and the apex, roughly.
   if (uIsch > 0.0) {
-    float isch = uIsch * lnFront(p);
+#ifdef SKIN_PARTS
+    float front = smoothstep(0.42, 0.58, vLadT + (lnFbm(p * 4.0) - 0.5) * 0.4);
+#else
+    float front = lnFront(p);
+#endif
+    float isch = uIsch * front;
     diffuseColor.rgb = mix(diffuseColor.rgb, uIschCol * (0.7 + 0.6 * lnFbm(p * 10.0 + 3.0)), isch * 0.75);
   }
   // Chilled: frost catching the light.

@@ -9,6 +9,9 @@ import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { H, buildHeart, taperedTube } from '../heart3d/model';
 import { loadRealHeart } from '../heart3d/realHeart';
+import { FRONT_GROOVE } from '../heart3d/realSkin';
+import { SKIN_ALIGN } from '../heart3d/skinAlign';
+import { MAX_FLAGS, MAX_PARTS, labelSkin } from '../heart3d/skinParts';
 import { CUTS, SLICES, buildBase, buildSlabs, cavityPoint, onEpicardium, rvWallPoint, wallPoint } from './geometry';
 import { DARK_STAGE } from './stage';
 import { beat, seg, stateAt } from './story';
@@ -27,6 +30,8 @@ const Z = new THREE.Vector3(0, 0, 1);
 const FACED = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -Math.PI / 2);
 /** The yaw that turns the LAD towards the camera. */
 const SHOW_LAD = -0.52;
+/** The real heart's highlight colour (the landing highlights nothing; its material needs one). */
+const LAD_GLOW = '#ffc861';
 /** Where the real heart sits in the heart frame (apex at y = 0, base at y = H, front towards +z):
  *  scaled, its long axis stood upright, its ventricles over the slices'. Tuned by eye against them. */
 function realAlignment(): THREE.Matrix4 {
@@ -119,34 +124,10 @@ function createHeart() {
   for (const c of [curves.marginal, acuteMarginal, pda]) coronaries.add(new THREE.Mesh(taperedTube(c, 0.013, 0.006, 32, 8), plain));
   coronaries.add(new THREE.Mesh(taperedTube(curves.leftMain, 0.026, 0.024, 16, 10), plain));
 
-  // The tie: a loop of blue suture round the LAD, a knot, two short ends.
-  const ligature = new THREE.Group();
+  // The tie, on the drawn LAD until the real heart arrives (then on its own LAD: placeLigature).
   const at = curves.lad.getPointAt(LIGATURE_AT);
-  const tangent = curves.lad.getTangentAt(LIGATURE_AT);
-  const suture = new THREE.MeshPhysicalMaterial({ color: '#3552d6', emissive: '#2a44c8', emissiveIntensity: 0.6, roughness: 0.3, clearcoat: 1, transparent: true, opacity: 0 });
-  const loop = new THREE.Mesh(new THREE.TorusGeometry(1, 0.22, 12, 48), suture);
-  loop.quaternion.setFromUnitVectors(Z, tangent);
-  const knot = new THREE.Mesh(new THREE.SphereGeometry(0.026, 12, 10), suture);
-  const outward = at.clone().setY(0).normalize();
-  knot.position.copy(outward.clone().multiplyScalar(0.05));
-  const ends = [0.6, -0.6].map((s) => {
-    const end = new THREE.Mesh(
-      new THREE.TubeGeometry(
-        new THREE.CatmullRomCurve3([
-          outward.clone().multiplyScalar(0.05),
-          outward.clone().multiplyScalar(0.14).add(new THREE.Vector3(0, 0.05 * s, 0.04 * s)),
-          outward.clone().multiplyScalar(0.22).add(new THREE.Vector3(0.02 * s, 0.1 * s, 0.09 * s)),
-        ]),
-        16,
-        0.009,
-        6,
-      ),
-      suture,
-    );
-    return end;
-  });
-  ligature.position.copy(at);
-  ligature.add(loop, knot, ...ends);
+  const tie = buildLigature();
+  placeLigature(tie, at, curves.lad.getTangentAt(LIGATURE_AT), at.clone().setY(0).normalize());
 
   // The slices, apex first.
   const slabs = buildSlabs().map((s) => {
@@ -157,7 +138,124 @@ function createHeart() {
     return { ...s, mesh, pivot };
   });
 
-  return { trimmed, coronaries, ligature, loop, suture, slabs, trimDissolve, coronaryDissolve, ligatureAt: at.clone() };
+  return { trimmed, coronaries, ligature: tie.group, tie, suture: tie.suture, slabs, trimDissolve, coronaryDissolve };
+}
+
+/** The tie: a fine loop of blue suture (polypropylene, as labs use) round the artery, cinched by a knot
+ *  on top, two short cut ends. Built with z along the artery and y out of the surface: the loop's lower
+ *  half lies under the surface, as a ligature passes under the artery through the muscle. */
+function buildLigature() {
+  const suture = new THREE.MeshPhysicalMaterial({
+    color: '#26368a',
+    emissive: '#18245e',
+    emissiveIntensity: 0.25,
+    roughness: 0.42,
+    clearcoat: 0.6,
+    clearcoatRoughness: 0.3,
+    transparent: true,
+    opacity: 0,
+  });
+  const group = new THREE.Group();
+  const loop = new THREE.Mesh(new THREE.TorusGeometry(1, 0.11, 10, 56), suture);
+  const top = new THREE.Group();
+  const knot = new THREE.Mesh(new THREE.SphereGeometry(0.0085, 12, 10), suture);
+  knot.scale.set(1.25, 0.8, 1);
+  const ends = [1, -1].map(
+    (side) =>
+      new THREE.Mesh(
+        new THREE.TubeGeometry(
+          new THREE.CatmullRomCurve3([
+            new THREE.Vector3(0, 0.002, 0),
+            new THREE.Vector3(0.02 * side, 0.01, 0.01 * side),
+            new THREE.Vector3(0.045 * side, 0.004, 0.024 * side),
+          ]),
+          12,
+          0.0032,
+          6,
+        ),
+        suture,
+      ),
+  );
+  top.add(knot, ...ends);
+  group.add(loop, top);
+  return { group, loop, top, suture };
+}
+
+/** Put the tie on an artery at `at`, running along `tangent`, on a surface facing `normal`. */
+function placeLigature(tie: ReturnType<typeof buildLigature>, at: THREE.Vector3, tangent: THREE.Vector3, normal: THREE.Vector3): void {
+  const n = normal.clone().normalize();
+  const t = tangent.clone().addScaledVector(n, -tangent.dot(n)).normalize();
+  const b = new THREE.Vector3().crossVectors(n, t);
+  tie.group.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(b, n, t));
+  tie.group.position.copy(at).addScaledVector(n, 0.004);
+}
+
+/** Cinch the tie: 0 loose, 1 tight on the artery. */
+function tightenLigature(tie: ReturnType<typeof buildLigature>, k: number): void {
+  const r = 0.05 - 0.026 * k;
+  tie.loop.scale.setScalar(r);
+  tie.top.position.set(0, r, 0);
+}
+
+/** The real heart's LAD in the landing's heart frame (`align` places the model): the course traced on
+ *  its surface (realSkin.ts FRONT_GROOVE), lifted a little off the surface so the vessel sits on it, and
+ *  where the lab ties it (its first third). */
+function realLad(geometry: THREE.BufferGeometry, align: THREE.Matrix4) {
+  if (!geometry.getAttribute('normal')) geometry.computeVertexNormals();
+  const probe = new THREE.Mesh(geometry);
+  probe.matrixAutoUpdate = false;
+  probe.matrix.copy(align);
+  probe.updateMatrixWorld(true);
+  const toHere = align.clone().multiply(SKIN_ALIGN.realistic.clone().invert());
+  const traced = FRONT_GROOVE.map((p) => new THREE.Vector3(...p).applyMatrix4(toHere));
+  const centre = new THREE.Vector3();
+  const ray = new THREE.Raycaster();
+  // Each traced point onto the surface here: cast in from outside along its outward direction.
+  const onSurface = (p: THREE.Vector3) => {
+    const out = p.clone().sub(centre.set(0, p.y, 0)).normalize();
+    ray.set(p.clone().addScaledVector(out, 0.5), out.clone().negate());
+    const hit = ray.intersectObject(probe, false)[0];
+    const n = hit?.face ? hit.face.normal.clone().applyMatrix3(new THREE.Matrix3().getNormalMatrix(align)).normalize() : out;
+    return { at: (hit ? hit.point : p).clone().addScaledVector(n, 0.006), n };
+  };
+  const on = traced.map(onSurface);
+  const curve = new THREE.CatmullRomCurve3(on.map((p) => p.at), false, 'centripetal');
+  const tieAt = 0.22;
+  return { curve, tieAt, tieNormal: onSurface(curve.getPointAt(tieAt)).n };
+}
+
+/** A vessel along a curve, its radius going from r0 to r1: rings round the curve's own points. */
+function vesselTube(curve: THREE.Curve<THREE.Vector3>, r0: number, r1: number, segments: number, radial = 10): THREE.BufferGeometry {
+  const frames = curve.computeFrenetFrames(segments, false);
+  const pos: number[] = [];
+  const nor: number[] = [];
+  const uv: number[] = [];
+  const index: number[] = [];
+  for (let i = 0; i <= segments; i++) {
+    const u = i / segments;
+    const c = curve.getPointAt(u);
+    // Starts thin, where it leaves the model's own artery, and tapers to the apex.
+    const r = (r0 + (r1 - r0) * u) * (0.35 + 0.65 * Math.min(1, u / 0.06));
+    for (let j = 0; j <= radial; j++) {
+      const a = (j / radial) * Math.PI * 2;
+      const n = frames.normals[i].clone().multiplyScalar(-Math.cos(a)).addScaledVector(frames.binormals[i], Math.sin(a)).normalize();
+      pos.push(c.x + r * n.x, c.y + r * n.y, c.z + r * n.z);
+      nor.push(n.x, n.y, n.z);
+      uv.push(u, j / radial);
+    }
+  }
+  for (let i = 0; i < segments; i++)
+    for (let j = 0; j < radial; j++) {
+      const a = i * (radial + 1) + j;
+      const b = a + radial + 1;
+      index.push(a, b, a + 1, b, b + 1, a + 1);
+    }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  g.setIndex(index);
+  return g;
 }
 
 function createBlades() {
@@ -200,7 +298,18 @@ export function createWorld(gl: THREE.WebGLRenderer, scene: THREE.Scene, cam: TH
   // The heart frame: the real heart and the suture ride on it.
   const frame = new THREE.Group();
   frame.add(heart.ligature);
-  const real = { mesh: null as THREE.Mesh | null, trim: { value: 0 }, vanish: { value: 0 }, gone: false };
+  const real = {
+    mesh: null as THREE.Mesh | null,
+    trim: { value: 0 },
+    vanish: { value: 0 },
+    gone: false,
+    // Labelled parts (skinParts.ts): the starved muscle follows the LAD's own territory.
+    levels: { value: new Array<number>(MAX_PARTS).fill(0) },
+    flags: { value: new Array<number>(MAX_FLAGS).fill(0) },
+    // The LAD drawn on the real heart while it is tied (realLad), dissolving in and out.
+    lad: null as THREE.Mesh | null,
+    ladDissolve: { value: 1 },
+  };
   const objects: THREE.Object3D[] = [...lights, frame, heart.trimmed, heart.coronaries, ...heart.slabs.map((s) => s.pivot), ...blades, bath, micro];
   scene.add(...objects);
 
@@ -209,19 +318,29 @@ export function createWorld(gl: THREE.WebGLRenderer, scene: THREE.Scene, cam: TH
     .then((loaded) => {
       if (real.gone) return;
       const align = realAlignment();
-      const mesh = new THREE.Mesh(loaded.geometry, realHeartMaterial(loaded.material as THREE.MeshStandardMaterial, align, real.trim, real.vanish));
+      // Which part each point is (cached on the shared geometry, so Learn reuses it).
+      labelSkin(loaded.geometry, SKIN_ALIGN.realistic, 'realistic');
+      const material = realHeartMaterial(loaded.material as THREE.MeshStandardMaterial, align, real.trim, real.vanish, SHARED, {
+        levels: real.levels,
+        flags: real.flags,
+        colour: new THREE.Color(LAD_GLOW),
+      });
+      const mesh = new THREE.Mesh(loaded.geometry, material);
       mesh.matrixAutoUpdate = false;
       mesh.matrix.copy(align);
       mesh.userData.sharedGeometry = true;
-      // Tie the suture on the real surface: cast in from outside, over the drawn LAD.
-      const probe = new THREE.Mesh(loaded.geometry);
-      probe.matrixAutoUpdate = false;
-      probe.matrix.copy(align);
-      probe.updateMatrixWorld(true);
-      const out = heart.ligatureAt.clone().setY(0).normalize();
-      const ray = new THREE.Raycaster(heart.ligatureAt.clone().addScaledVector(out, 3), out.clone().negate());
-      const hit = ray.intersectObject(probe, false)[0];
-      if (hit) heart.ligature.position.copy(hit.point).addScaledVector(out, 0.012);
+      // The LAD itself, drawn on the real surface with blood flowing in it (stopping at the tie), and
+      // the suture tied round it.
+      const lad = realLad(loaded.geometry, align);
+      if (lad) {
+        const vessel = new THREE.Mesh(vesselTube(lad.curve, 0.012, 0.005, 160), vesselMaterial(real.ladDissolve, { blockAt: lad.tieAt, pulses: 5 }));
+        vessel.renderOrder = 1;
+        frame.add(vessel);
+        real.lad = vessel;
+        const at = lad.curve.getPointAt(lad.tieAt);
+        placeLigature(heart.tie, at, lad.curve.getTangentAt(lad.tieAt), lad.tieNormal);
+        heart.tie.group.position.copy(at);
+      }
       frame.add(mesh);
       real.mesh = mesh;
     })
@@ -379,7 +498,10 @@ export function stepWorld(w: World, { target, dt, reduced, labels }: { target: n
   w.frame.position.copy(w.heart.coronaries.position);
   w.heart.ligature.visible = s.ligature > 0.01;
   w.heart.suture.opacity = s.ligature;
-  w.heart.loop.scale.setScalar(0.07 - 0.04 * s.tighten);
+  tightenLigature(w.heart.tie, s.tighten);
+  // The tied artery shows as the suture goes on, and goes again as it comes off.
+  w.real.ladDissolve.value = 1 - s.ligature;
+  if (w.real.lad) w.real.lad.visible = s.ligature > 0.01;
 
   // The slices: together as the heart, then apart along its axis, then laid out facing us.
   tmp.axis.copy(Y).applyQuaternion(heartQ);
