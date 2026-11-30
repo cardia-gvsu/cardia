@@ -48,7 +48,7 @@ function Vessel({ count, filled }: { count: number; filled: number }) {
   const f = len ? Math.min(1, filled / len) : 0;
   const mask = `vessel-${useId().replace(/:/g, '')}`;
   return (
-    <svg className="vessel" viewBox={`0 0 ${WIDTH} ${Math.max(1, (count - 1) * ROW + 88)}`} width={WIDTH} aria-hidden="true">
+    <svg className="course-vessel" viewBox={`0 0 ${WIDTH} ${Math.max(1, (count - 1) * ROW + 88)}`} width={WIDTH} aria-hidden="true">
       <defs>
         <mask id={mask} maskUnits="userSpaceOnUse">
           <path d={d} stroke="#fff" strokeWidth="20" fill="none" pathLength={1} strokeDasharray={`${f} 1`} />
