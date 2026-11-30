@@ -42,8 +42,10 @@ class OriginGuard:
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         if scope["type"] == "http":
             origin = dict(scope["headers"]).get(b"origin")
-            if origin is not None and origin.decode("latin-1") not in self.allowed and not self._same_host(
-                scope, origin
+            if (
+                origin is not None
+                and origin.decode("latin-1") not in self.allowed
+                and not self._same_host(scope, origin)
             ):
                 await JSONResponse({"detail": "This origin may not use the Cardia engine."}, 403)(scope, receive, send)
                 return
