@@ -1,14 +1,16 @@
 // Which part of the heart each point of a real model is (realHeart.ts), so that lessons highlight,
-// point at and label the real model's own surface, in its own shape. The drawn model (model.ts) knows
-// where every part is; each vertex of the real model takes the part it is nearest to, once, when the
-// model loads. Thin parts (coronary arteries, valves) and surface regions (territories, the base,
-// the apex) are claimed only close by, measured round the heart's axis for those that lie on the
-// surface, so they follow the real surface even where it stands off the drawn one.
+// point at and label the real model's own surface, in its own shape. Done once, when a model loads.
+//
+// Both real hearts are divided by their own shape: realSkin.ts grows each part from seed points over
+// the surface, so the aorta is the aorta to its folds and the chambers meet in their grooves; the
+// cut-open heart's paint (blue vessels, white valves) also keeps its parts apart. A stand-in without
+// triangles takes, for each vertex, the drawn part (model.ts) it is nearest to.
 //
 // Everything here works in the heart frame of model.ts: apex at y = 0, base at y = H, front towards +z.
 
 import * as THREE from 'three';
 import { H, LABEL_AT, RV_WALL, buildHeart, epicardium, lvInner, lvOuter, rvBulge } from './model';
+import { INTERIOR_PARTS, REAL_FLAGS, REAL_PARTS, type RealLabels, labelInteriorHeart, labelRealHeart, paintClasses } from './realSkin';
 
 type Geos = ReturnType<typeof buildHeart>['geometries'];
 type Skin = 'realistic' | 'interior';
@@ -130,23 +132,27 @@ export interface SkinLabels {
   anchors: Record<string, THREE.Vector3>;
 }
 
-/** Label every vertex of a real model (geometry in its own space, `align` into the heart frame):
- *  adds `aPart` (part index + 1, 0 for none) and `aFlags` (region bits). Done once per geometry. */
-export function labelSkin(geometry: THREE.BufferGeometry, align: THREE.Matrix4, skin: Skin): SkinLabels {
-  const cached = geometry.userData.skinLabels as SkinLabels | undefined;
-  if (cached) return cached;
-  const { geometries: g } = buildHeart();
-  const pos = geometry.getAttribute('position');
-  const n = pos.count;
-  const hp = new Float32Array(n * 3);
-  const v = new THREE.Vector3();
+/** The realistic heart's labels (realSkin.ts) as this file's part indices and flag bits. */
+function fromRealHeart(r: RealLabels, names: readonly string[] = REAL_PARTS): { partOf: Float32Array; flags: Float32Array } {
+  const partIndex = names.map((name) => SKIN_PARTS.findIndex((p) => p.ids[0] === name) + 1);
+  const flagBit = REAL_FLAGS.map((name) => SKIN_FLAGS.findIndex((f) => f.ids[0] === name));
+  const n = r.part.length;
+  const partOf = new Float32Array(n);
+  const flags = new Float32Array(n);
   for (let i = 0; i < n; i++) {
-    v.fromBufferAttribute(pos, i).applyMatrix4(align);
-    hp[i * 3] = v.x;
-    hp[i * 3 + 1] = v.y;
-    hp[i * 3 + 2] = v.z;
+    partOf[i] = r.part[i] >= 0 ? partIndex[r.part[i]] : 0;
+    let f = 0;
+    flagBit.forEach((bit, k) => {
+      if (bit >= 0 && r.flags[i] & (1 << k)) f += 2 ** bit;
+    });
+    flags[i] = f;
   }
+  return { partOf, flags };
+}
 
+/** Label by the nearest drawn part (model.ts), for a model whose own shape is not yet divided. */
+function labelByDrawnParts(hp: Float32Array, n: number, skin: Skin): { partOf: Float32Array; flags: Float32Array } {
+  const { geometries: g } = buildHeart();
   // Broad parts: nearest wins.
   const grid = new Grid(0.12);
   SKIN_PARTS.forEach((part, index) => {
@@ -236,24 +242,55 @@ export function labelSkin(geometry: THREE.BufferGeometry, align: THREE.Matrix4, 
     }
     claim(flag, (i) => (flags[i] += 2 ** bit));
   });
+  return { partOf, flags };
+}
+
+/** Label every vertex of a real model (geometry in its own space, `align` into the heart frame):
+ *  adds `aPart` (part index + 1, 0 for none) and `aFlags` (region bits). Done once per geometry. */
+export function labelSkin(geometry: THREE.BufferGeometry, align: THREE.Matrix4, skin: Skin, paint?: Uint8Array | null): SkinLabels {
+  const cached = geometry.userData.skinLabels as SkinLabels | undefined;
+  if (cached) return cached;
+  const pos = geometry.getAttribute('position');
+  const n = pos.count;
+  const hp = new Float32Array(n * 3);
+  const v = new THREE.Vector3();
+  for (let i = 0; i < n; i++) {
+    v.fromBufferAttribute(pos, i).applyMatrix4(align);
+    hp[i * 3] = v.x;
+    hp[i * 3 + 1] = v.y;
+    hp[i * 3 + 2] = v.z;
+  }
+
+  // Both real hearts are divided by their own shape (realSkin.ts); the cut-open one also by its paint
+  // (`paint`: its texture's colour per vertex, skinPaint.ts). A model without triangles (a test's
+  // stand-in) takes the nearest drawn part instead.
+  const index = geometry.getIndex();
+  const { partOf, flags } = !index
+    ? labelByDrawnParts(hp, n, skin)
+    : skin === 'realistic'
+      ? fromRealHeart(labelRealHeart(hp, index.array))
+      : fromRealHeart(labelInteriorHeart(hp, index.array, paint ? paintClasses(paint) : undefined), INTERIOR_PARTS);
 
   geometry.setAttribute('aPart', new THREE.BufferAttribute(partOf, 1));
   geometry.setAttribute('aFlags', new THREE.BufferAttribute(flags, 1));
 
   // Labels: on each part's front-facing side (the side the lesson views show), at the vertex nearest
-  // that side's middle, so a label always sits on its highlighted region.
+  // that side's middle, so a label always sits on its highlighted region. A part in pieces (the cut-open
+  // heart's aorta: its arch above, its descending end below and in front) is labelled on the piece
+  // where the drawn heart puts that part (LABEL_AT).
   const anchors: Record<string, THREE.Vector3> = {};
   for (const [id, at] of Object.entries(LABEL_AT)) {
     const partIdx = SKIN_PARTS.map((p, k) => (p.ids.includes(id) ? k + 1 : -1)).filter((k) => k > 0);
     const flagBit = SKIN_FLAGS.findIndex((f) => f.ids.includes(id));
-    const members: number[] = [];
-    let zMax = -Infinity;
+    const all: number[] = [];
     for (let i = 0; i < n; i++) {
       const inPart = partIdx.includes(partOf[i]) || (flagBit >= 0 && Math.floor(flags[i] / 2 ** flagBit) % 2 === 1);
-      if (!inPart) continue;
-      members.push(i);
-      zMax = Math.max(zMax, hp[i * 3 + 2]);
+      if (inPart) all.push(i);
     }
+    const near = all.filter((i) => Math.hypot(hp[i * 3] - at.x, hp[i * 3 + 1] - at.y, hp[i * 3 + 2] - at.z) < 0.9);
+    const members = near.length >= 20 ? near : all;
+    let zMax = -Infinity;
+    for (const i of members) zMax = Math.max(zMax, hp[i * 3 + 2]);
     if (members.length === 0) {
       anchors[id] = at.clone();
       continue;
