@@ -1,12 +1,12 @@
 {
-  "pipeline_version": "0.6.0",
+  "pipeline_version": "0.7.0",
   "models": {
     "hole_model": "1.0.0",
     "kmeans_rf": "1.0.0",
-    "dbscan_rf": "1.0.0",
+    "dbscan_rf": "2.0.0",
     "stain_ratio": "1.0.0"
   },
-  "models_manifest_sha256": "232bc9a925b7cbdb5478925446ecf5429e2ec98533bb196321060476b213d2e1",
+  "models_manifest_sha256": "4c47f975a67564b77f3ef753cc047221e5baa8e5ecc10350c42cccb59bd858c7",
   "platform": "Linux-x86_64",
   "models_platform": "Darwin-arm64",
   "python": "3.14.4",
