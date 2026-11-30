@@ -133,7 +133,7 @@ export interface SkinLabels {
 }
 
 /** The realistic heart's labels (realSkin.ts) as this file's part indices and flag bits. */
-function fromRealHeart(r: RealLabels, names: readonly string[] = REAL_PARTS): { partOf: Float32Array; flags: Float32Array } {
+function fromRealHeart(r: RealLabels, names: readonly string[] = REAL_PARTS): { partOf: Float32Array; flags: Float32Array; ladWeight?: Float32Array } {
   const partIndex = names.map((name) => SKIN_PARTS.findIndex((p) => p.ids[0] === name) + 1);
   const flagBit = REAL_FLAGS.map((name) => SKIN_FLAGS.findIndex((f) => f.ids[0] === name));
   const n = r.part.length;
@@ -147,11 +147,11 @@ function fromRealHeart(r: RealLabels, names: readonly string[] = REAL_PARTS): { 
     });
     flags[i] = f;
   }
-  return { partOf, flags };
+  return { partOf, flags, ladWeight: r.ladWeight };
 }
 
 /** Label by the nearest drawn part (model.ts), for a model whose own shape is not yet divided. */
-function labelByDrawnParts(hp: Float32Array, n: number, skin: Skin): { partOf: Float32Array; flags: Float32Array } {
+function labelByDrawnParts(hp: Float32Array, n: number, skin: Skin): { partOf: Float32Array; flags: Float32Array; ladWeight?: Float32Array } {
   const { geometries: g } = buildHeart();
   // Broad parts: nearest wins.
   const grid = new Grid(0.12);
@@ -265,13 +265,15 @@ export function labelSkin(geometry: THREE.BufferGeometry, align: THREE.Matrix4, 
   // (`paint`: its texture's colour per vertex, skinPaint.ts). A model without triangles (a test's
   // stand-in) takes the nearest drawn part instead.
   const index = geometry.getIndex();
-  const { partOf, flags } = !index
+  const { partOf, flags, ladWeight } = !index
     ? labelByDrawnParts(hp, n, skin)
     : skin === 'realistic'
       ? fromRealHeart(labelRealHeart(hp, index.array))
       : fromRealHeart(labelInteriorHeart(hp, index.array, paint ? paintClasses(paint) : undefined), INTERIOR_PARTS);
 
   geometry.setAttribute('aPart', new THREE.BufferAttribute(partOf, 1));
+  // A smooth weight for the LAD's territory (realSkin.ts), so its starved muscle has a soft edge.
+  if (ladWeight) geometry.setAttribute('aLadW', new THREE.BufferAttribute(ladWeight, 1));
   geometry.setAttribute('aFlags', new THREE.BufferAttribute(flags, 1));
 
   // Labels: on each part's front-facing side (the side the lesson views show), at the vertex nearest
