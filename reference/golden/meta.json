@@ -8,6 +8,7 @@
   },
   "models_manifest_sha256": "4c47f975a67564b77f3ef753cc047221e5baa8e5ecc10350c42cccb59bd858c7",
   "platform": "Linux-x86_64",
+  "cpu": "13th Gen Intel(R) Core(TM) i7-13700HX",
   "models_platform": "Darwin-arm64",
   "python": "3.14.4",
   "numpy": "2.5.5"
