@@ -1,6 +1,6 @@
 """The engine reproduces the golden set (PLAN.md §7, tests/golden/README.md).
 
-On the platform that generated it: identical numbers and masks. On another platform: every slice within
+On the platform and CPU model that generated it: identical numbers and masks. Elsewhere: every slice within
 0.1 pp, IoU >= 0.99 on every mask, identical QC flags. Skips without reference/golden/.
 """
 
@@ -11,7 +11,7 @@ import pandas as pd
 import pytest
 from PIL import Image
 
-from training.golden import GOLDEN, HASHES, MASKS, analyse, platform_tag
+from training.golden import GOLDEN, HASHES, MASKS, analyse, golden_is_exact
 from ttc_pipeline import PIPELINE_VERSION, ModelFileError, Models
 from ttc_pipeline.models import MANIFEST, MODELS_DIR, sha256_file
 
@@ -59,7 +59,7 @@ def test_the_engine_reproduces_the_golden_set(golden, scans):
         models = Models.load()
     except ModelFileError as e:
         pytest.skip(f"no frozen models on this machine: {e}")
-    exact = meta["platform"] == platform_tag()
+    exact = golden_is_exact(meta)
     for name, path in scans.items():
         row, masks = analyse(path, models)
         want = table.loc[name]

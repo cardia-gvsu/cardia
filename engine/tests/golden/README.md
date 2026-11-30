@@ -19,7 +19,7 @@ The 30 study slices, each run through the shared front end and both methods:
 | `qc_flags` | Semicolon-separated slice-level QC flags: `unvalidated_input`, `many_unsure`, `holes_removed`, `uncertain_holes` |
 | `pipeline_version`, `models_manifest_sha256` | What produced the row |
 
-Masks per slice (PNG, 0/255): `tissue`, `holes_removed`, `a_dead`, `b_dead`, `c_dead`, `c_borderline`. `meta.json` records the pipeline and model versions, the platform that generated the set (`platform`, exact checks there) and the platform the frozen model files were trained on (`models_platform`, where retraining is bit-exact).
+Masks per slice (PNG, 0/255): `tissue`, `holes_removed`, `a_dead`, `b_dead`, `c_dead`, `c_borderline`. `meta.json` records the pipeline and model versions, the platform and CPU model that generated the set (`platform`, `cpu`: the tests are bit-exact only on that platform and CPU model, and allow 0.1 pp and IoU ≥ 0.99 elsewhere, because the same platform with another CPU can differ in the last digits) and the platform the frozen model files were trained on (`models_platform`, where retraining is bit-exact).
 
 ## Where it comes from
 
