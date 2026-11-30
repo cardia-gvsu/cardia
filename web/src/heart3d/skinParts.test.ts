@@ -1,14 +1,25 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { H, buildHeart } from './model';
-import { SKIN_PARTS, labelSkin, partAt, skinLevels } from './skinParts';
+import { INTERIOR_PARTS, REAL_FLAGS, REAL_PARTS, paintClasses } from './realSkin';
+import { SKIN_FLAGS, SKIN_PARTS, labelSkin, partAt, skinLevels } from './skinParts';
 
 describe('labelling a real heart model by part', () => {
-  it('labels the outside of the ventricles and the atria by the drawn part they lie on', () => {
+  it('names every part and region of the real hearts as the lessons do', () => {
+    for (const name of [...REAL_PARTS, ...INTERIOR_PARTS]) expect(SKIN_PARTS.some((p) => p.ids[0] === name), name).toBe(true);
+    for (const name of REAL_FLAGS) expect(SKIN_FLAGS.some((f) => f.ids[0] === name), name).toBe(true);
+  });
+
+  it("reads the cut-open heart's paint: blue vessels, grey-white valves, the rest", () => {
+    const classes = paintClasses([20, 70, 150, 225, 225, 230, 180, 40, 40, 200, 160, 60]);
+    expect(Array.from(classes)).toEqual([1, 2, 0, 0]);
+  });
+
+  it('without triangles, labels a stand-in by the drawn part it lies on', () => {
     const { geometries: g } = buildHeart();
     // Stand-ins for a real model: the drawn left ventricle and right atrium, already in the heart frame.
-    const lv = g.lv.clone();
-    const ra = g.ra.clone();
+    const lv = g.lv.toNonIndexed();
+    const ra = g.ra.toNonIndexed();
     labelSkin(lv, new THREE.Matrix4(), 'realistic');
     labelSkin(ra, new THREE.Matrix4(), 'realistic');
     const share = (geo: THREE.BufferGeometry, id: string) => {
@@ -28,7 +39,7 @@ describe('labelling a real heart model by part', () => {
 
   it('places every label on the part it names', () => {
     const { geometries: g } = buildHeart();
-    const lv = g.lv.clone();
+    const lv = g.lv.toNonIndexed();
     const { anchors } = labelSkin(lv, new THREE.Matrix4(), 'realistic');
     const p = lv.getAttribute('position');
     const onSurface = [...Array(p.count).keys()].some((i) => new THREE.Vector3().fromBufferAttribute(p, i).distanceTo(anchors.lv) < 1e-6);
