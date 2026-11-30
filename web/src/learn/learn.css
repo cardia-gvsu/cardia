@@ -371,7 +371,9 @@
   width: 340px;
   max-width: 100%;
 }
-.vessel {
+/* The course path's vessel. Its own class name: a bare .vessel also matched the heart diagram's
+   vessels (heart/HeartDiagram.tsx) and pushed them half the diagram's width to the left. */
+.course-vessel {
   position: absolute;
   left: 50%;
   top: 0;
@@ -379,7 +381,7 @@
   overflow: visible;
   pointer-events: none;
 }
-.vessel path {
+.course-vessel path {
   fill: none;
   stroke-linecap: round;
 }
