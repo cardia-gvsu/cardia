@@ -1,6 +1,6 @@
 """The API's worker processes give the golden set's numbers and masks (PLAN.md §7).
 
-Same rules as test_golden.py: identical on the platform that made the golden set, within 0.1 pp and
+Same rules as test_golden.py: identical on the platform and CPU model that made the golden set, within 0.1 pp and
 IoU >= 0.99 elsewhere. Skips without the study scans, the golden set or the model files.
 """
 
@@ -16,7 +16,7 @@ from PIL import Image
 
 from cardia_api.app import create_app
 from cardia_api.settings import Settings
-from training.golden import GOLDEN, MASKS, platform_tag
+from training.golden import GOLDEN, MASKS, golden_is_exact
 from ttc_pipeline import ModelFileError
 
 TOKEN = "golden-" + "x" * 32
@@ -35,7 +35,7 @@ def test_the_api_reproduces_the_golden_set(scans, tmp_path):
     if not (GOLDEN / "per_slice.csv").exists():
         pytest.skip("needs the golden set in reference/golden/")
     table = pd.read_csv(GOLDEN / "per_slice.csv", keep_default_na=False).set_index("file")
-    exact = json.loads((GOLDEN / "meta.json").read_text())["platform"] == platform_tag()
+    exact = golden_is_exact(json.loads((GOLDEN / "meta.json").read_text()))
     settings = Settings(data_dir=tmp_path, token=TOKEN, allowed_hosts=("testserver",))
     try:
         app = create_app(settings)
