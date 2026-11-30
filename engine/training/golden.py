@@ -41,6 +41,30 @@ def platform_tag():
     return f"{platform.system()}-{platform.machine()}"
 
 
+def cpu_tag():
+    """The CPU model. Two machines of the same platform tag can still differ in the last digits (different SIMD
+    paths in numpy and OpenCV), so the golden set is only bit-exact on the CPU model that made it."""
+    try:
+        if platform.system() == "Linux":
+            with open("/proc/cpuinfo") as f:
+                return next(line.split(":", 1)[1].strip() for line in f if line.startswith("model name"))
+        if platform.system() == "Darwin":
+            import subprocess
+
+            return subprocess.run(
+                ["sysctl", "-n", "machdep.cpu.brand_string"], check=False, capture_output=True, text=True
+            ).stdout.strip()
+    except OSError, StopIteration:
+        pass
+    return platform.processor() or "unknown"
+
+
+def golden_is_exact(meta):
+    """True where the golden set must be reproduced bit for bit: same platform and, when recorded, same CPU model.
+    Elsewhere the tests allow 0.1 pp and IoU >= 0.99."""
+    return meta["platform"] == platform_tag() and meta.get("cpu", cpu_tag()) == cpu_tag()
+
+
 def main():
     scans = study_scans()
     assert len(scans) == 30, f"expected the 30 study scans in data/, found {len(scans)}"
@@ -67,6 +91,7 @@ def main():
         },
         "models_manifest_sha256": models.manifest_sha256,
         "platform": platform_tag(),
+        "cpu": cpu_tag(),
         "models_platform": MODELS_PLATFORM,
         "python": sys.version.split()[0],
         "numpy": np.__version__,
