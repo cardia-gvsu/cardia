@@ -36,8 +36,13 @@ const SEEDS: Record<string, Pt[]> = {
   'pulmonary-veins': [[0.68, 2.27, -0.99], [-0.34, 2.36, -0.99], [-0.5, 2.29, -0.91]],
 };
 
-/** The groove between the ventricles on the front (where the LAD runs), from the left main to the apex. */
-const FRONT_GROOVE: Pt[] = [[0.4, 1.8, 0.75], [0.31, 1.57, 0.89], [0.22, 1.29, 0.87], [0.12, 1.05, 0.83], [0.01, 0.82, 0.78], [-0.11, 0.59, 0.66], [-0.13, 0.35, 0.51], [-0.04, 0.12, 0.32], [0.08, 0, 0.16]];
+/** The groove between the ventricles on the front: the LAD's course, from the left main to the apex,
+ *  traced on the model's texture (the artery's dark line down through the fat) and put on its surface. */
+export const FRONT_GROOVE: Pt[] = [
+  [0.385, 1.84, 0.72], [0.4, 1.8, 0.748], [0.44, 1.7, 0.784], [0.43, 1.6, 0.818], [0.41, 1.48, 0.823], [0.38, 1.34, 0.8], [0.32, 1.25, 0.803], [0.27, 1.2, 0.812],
+  [0.19, 1.09, 0.817], [0.1, 0.96, 0.814], [0.03, 0.88, 0.8], [-0.03, 0.77, 0.758], [-0.09, 0.67, 0.706], [-0.1, 0.51, 0.616], [-0.1, 0.4, 0.547],
+  [-0.07, 0.22, 0.418], [0.01, 0.04, 0.223],
+];
 /** The groove between the ventricles on the back. The RCA's descending branch runs most of its way. */
 const BACK_GROOVE: Pt[] = [[-0.13, 1.89, -0.88], [-0.09, 1.57, -0.94], [-0.02, 1.19, -0.9], [0.05, 0.82, -0.79], [0.1, 0.35, -0.55], [0.12, 0.04, -0.3]];
 const BACK_ARTERY_POINTS = 4;
@@ -63,7 +68,13 @@ export interface RealLabels {
   part: Int8Array;
   /** Per vertex: bit k set for REAL_FLAGS[k]. */
   flags: Uint8Array;
+  /** Per vertex: how far inside the LAD's territory, smoothly: 0.5 on its edge, 1 well inside, 0 well
+   *  outside. Lets a blocked LAD's starved muscle have a soft edge however coarse the mesh. */
+  ladWeight?: Float32Array;
 }
+
+/** How far either side of the LAD territory's edge its weight ramps (see RealLabels.ladWeight). */
+const LAD_EDGE = 0.16;
 
 function lineDistance(x: number, y: number, z: number, line: readonly Pt[]): number {
   let best = Infinity;
@@ -191,9 +202,20 @@ export function labelRealHeart(hp: Float32Array, index: ArrayLike<number>): Real
   let low = 0;
   for (let i = 1; i < m; i++) if (s.pos[i * 3 + 1] < s.pos[low * 3 + 1]) low = i;
 
+  // The LAD territory's weight: distance from its edge along the surface, either side.
+  const inLad = (i: number) => ventricle(i) && territory[i] === 0;
+  const ladEdge: { node: number; label: number }[] = [];
+  for (let i = 0; i < m; i++)
+    for (let e = s.start[i]; e < s.start[i + 1]; e++)
+      if (inLad(i) !== inLad(s.adj[e])) {
+        ladEdge.push({ node: i, label: 0 });
+        break;
+      }
+  const fromEdge = grow(s, ladEdge, { useLength: true, limit: LAD_EDGE }).dist;
+
   // Per vertex.
   const n = s.nodeOf.length;
-  const out: RealLabels = { part: new Int8Array(n), flags: new Uint8Array(n) };
+  const out: RealLabels = { part: new Int8Array(n), flags: new Uint8Array(n), ladWeight: new Float32Array(n) };
   for (let v = 0; v < n; v++) {
     const i = s.nodeOf[v];
     out.part[v] = part[i];
@@ -202,6 +224,8 @@ export function labelRealHeart(hp: Float32Array, index: ArrayLike<number>): Real
     if (base[i] <= BASE_BAND) f |= 1 << 3;
     if (Math.hypot(s.pos[i * 3] - s.pos[low * 3], s.pos[i * 3 + 1] - s.pos[low * 3 + 1], s.pos[i * 3 + 2] - s.pos[low * 3 + 2]) < APEX) f |= 1 << 4;
     out.flags[v] = f;
+    const k = Math.min(1, fromEdge[i] / LAD_EDGE);
+    (out.ladWeight as Float32Array)[v] = inLad(i) ? 0.5 + 0.5 * k : 0.5 - 0.5 * k;
   }
   return out;
 }
