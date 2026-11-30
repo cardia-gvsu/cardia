@@ -462,8 +462,13 @@ export function stepWorld(w: World, { target, dt, reduced, labels }: { target: n
     place(L.parts[name] ?? null, world, s.partLabels);
   }
 
+  // The finale and the doors fade the 3D room out. Never to exactly 0: at 0 Chrome drops the canvas's
+  // layer, and bringing it back on the way up froze the page for about 1.7 s every visit (measured on
+  // an M4). While it can't be seen, nothing is drawn (it used to keep drawing, microscope and all).
   const canvas = w.gl.domElement;
-  canvas.style.opacity = String(1 - s.fade);
+  const shown = 1 - s.fade;
+  canvas.style.opacity = String(Math.max(0.001, shown));
+  if (shown <= 0) return;
   w.gl.render(w.scene, cam);
   // Struggling (under about 40 frames a second for a while): draw fewer pixels.
   w.perf.frame += (Math.min(dt, 0.1) - w.perf.frame) * 0.05;
