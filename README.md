@@ -43,27 +43,27 @@ Every slice is measured three ways (PLAN.md D13). The app shows **Method A** and
 | | Method A: K-Means + RF | **Method B: DBSCAN + RF** | Method C: stain ratio |
 |---|---|---|---|
 | What decides dead | A random forest on 22 numbers per pixel; p ≥ 0.5 | The same 22 numbers and forest recipe; p ≥ 0.5 | Less than half the red stain of living muscle, leaning cream |
-| Taught by | K-Means (3 colour groups) | DBSCAN (dense colour crowds), its settings tuned against Ref-1 | Nothing: two reference colours from the study photos |
-| Source | `GVSU_Infarct_Pipeline_main.ipynb`, frozen forest | `GVSU_Infarct_Pipeline_dbscan_search.ipynb` "Tuned DBSCAN + RF", trained here | Designed 2026-11-24 (was Method B in pipeline 0.5.x) |
+| Taught by | K-Means (3 colour groups) | DBSCAN (dense colour crowds), its settings tuned against Ref-1; 10 forests, p averaged | Nothing: two reference colours from the study photos |
+| Source | `GVSU_Infarct_Pipeline_main.ipynb`, frozen forest | `GVSU_Infarct_Pipeline_dbscan_search.ipynb` "Tuned DBSCAN + RF", trained here (model 2.0.0) | Designed 2026-11-24 (was Method B in pipeline 0.5.x) |
 
-**Method B** (`engine/training/method_b.py`, a step-for-step port of the notebook's `DBSCANTuned`, `tune_dbscan` and `fit_model`). DBSCAN's settings are picked on the training hearts in two stages: every colour scale × eps × min points × groups × matching scored by how well DBSCAN alone matches Ref-1, then the best 4 per matching with every example rule and cut-off scored through a small forest. On all 8 hearts the port picks the notebook's own settings (colour at σ 1, eps at the 2nd percentile of 40-neighbour distances, the palest and reddest groups, matched by group centre, margin 0.6, cut-off 0.5); its stage-1 scores match the notebook's saved run to 2·10⁻⁵. The notebook saved no Method B model, so `engine/training/export_method_b.py` trains the forest (150 trees, 2,000 pixels per class per slice) on all 8 hearts and freezes it in `engine/models/dbscan_rf/`.
+**Method B** (`engine/training/method_b.py`, a step-for-step port of the notebook's `DBSCANTuned`, `tune_dbscan` and `fit_model`). DBSCAN's settings are picked on the training hearts in two stages: every colour scale × eps × min points × groups × matching scored by how well DBSCAN alone matches Ref-1, then the best 4 per matching with every example rule and cut-off scored through a small forest. Model 2.0.0 (pipeline 0.7.0, 2026-11-30) does this on the engine's own tissue masks, scoring a setting only where Ref-1 has a label, and repeats it for 10 random seeds (42, 1–9): each seed gets its own DBSCAN settings and its own forest (150 trees, 2,000 pixels per class per slice), and the app averages the 10 forests' dead probabilities. `engine/training/export_method_b.py` tunes and trains them (about 1.5 hours on 24 threads) and freezes them in `engine/models/dbscan_rf/`; its 80 held-out tunings match the research paper's run exactly. Model 1.0.0 tuned on the notebook's tissue masks but trained on the engine's, and one held-out tuning found no colour groups at all.
 
 Held-out results from `engine/training/scorecard.py` (each heart scored by a model that never saw it; heart % weighted by slice weight):
 
 | Check | Method A | **Method B** | Method C |
 |---|---|---|---|
-| Time-control hearts 108 / 109 / 119 / 129 (YHS: — / 1.5 / 3.0 / 4.4) | 21.8 / 6.7 / 25.0 / 34.2% | 19.4 / 7.5 / 16.7 / 37.7% | 6.6 / 0.5 / 10.7 / 8.8% |
-| Infarct hearts 206 / 207 / 208 / 210 (Ref-1: 79.5 / 78.7 / 64.4 / 56.1) | 81.2 / 81.4 / 64.6 / 52.0% | 80.1 / 72.5 / 51.8 / 49.8% | 66.5 / 66.6 / 59.4 / 30.1% |
-| Heart MAE vs Ref-1 / vs YHS | 4.1 / 19.0 pp | 5.2 / 17.7 pp | 12.1 / 4.3 pp |
-| Dead-area overlap with Ref-1: Dice (ROC AUC) | 0.913 (0.963) | 0.862 (0.923) | 0.746 (0.886) |
-| Edge ring, points (Ref-1: 12.1) | 15.4 | 22.6 | −0.5 |
-| Mild / strong shadow (75% / 55% light): dead pixels that flip | 41% / 66% | 29% / 43% | 0.14% / 0.33% |
-| Rotate + flip + 8% darker: mean (max) shift | 0.26 (0.62) pp | 0.25 (0.56) pp | 0.19 (1.91) pp |
-| Shipped model vs held-out, mean slice difference | 2.2 pp | **11.2 pp** | 0.6 pp |
+| Time-control hearts 108 / 109 / 119 / 129 (YHS: — / 1.5 / 3.0 / 4.4) | 21.8 / 6.7 / 25.0 / 34.2% | 21.1 / 7.0 / 25.0 / 31.1% | 6.6 / 0.5 / 10.7 / 8.8% |
+| Infarct hearts 206 / 207 / 208 / 210 (Ref-1: 79.5 / 78.7 / 64.4 / 56.1) | 81.2 / 81.4 / 64.6 / 52.0% | 77.4 / 74.7 / 64.2 / 48.7% | 66.5 / 66.6 / 59.4 / 30.1% |
+| Heart MAE vs Ref-1 / vs YHS | 4.1 / 19.0 pp | 4.2 / 18.1 pp | 12.1 / 4.3 pp |
+| Dead-area overlap with Ref-1: Dice (ROC AUC) | 0.913 (0.963) | 0.880 (0.947) | 0.746 (0.886) |
+| Edge ring, points (Ref-1: 12.1) | 15.4 | 21.4 | −0.5 |
+| Mild / strong shadow (75% / 55% light): dead pixels that flip | 41% / 66% | 26% / 45% | 0.14% / 0.33% |
+| Rotate + flip + 8% darker: mean (max) shift | 0.26 (0.62) pp | 0.26 (0.69) pp | 0.19 (1.91) pp |
+| Shipped model vs held-out, mean slice difference | 2.2 pp | **2.5 pp** | 0.6 pp |
 
-The held-out Method B reproduces the notebook's Tuned DBSCAN + RF (Dice 0.864, heart error 4.9 pp there; 0.862 and 5.2 pp here). **Known limits of Method B:** DBSCAN's best settings change from one set of 7 hearts to the next (colour scale σ 1, 2 or 4; eps from the 2nd to the 20th percentile; extremes or split groups), and the shipped forest, tuned on all 8, reads higher than its held-out versions: on the time-control hearts 28.0 / 14.3 / 33.8 / 41.2% (YHS 1.5 / 3.0 / 4.4 for 109 / 119 / 129), above Method A. Its settings were chosen to agree with Ref-1, so it is not independent of that reference, and shadows flip a third of its dead pixels. For heart 207 the port's held-out tuning picks 40 min points where the notebook picked 25 (a near tie); the shipped settings are the notebook's.
+Method B scores each held-out heart with the average of 10 forests, each tuned and trained on the other 7 hearts with its own seed. Averaging matters: one forest's heart error against Ref-1 is 5.6 ± 0.7 pp across the 10 seeds, and a heart's result has a standard deviation of 4.0 pp across seeds on average (1.5 pp for an average of 5 forests). The shipped model, tuned on all 8 hearts, now reads 2.5 pp from its held-out versions per slice (model 1.0.0: 11.2 pp); on the time-control hearts it gives 19.3 / 8.2 / 25.9 / 25.7% (model 1.0.0: 28.0 / 14.3 / 33.8 / 41.2%). **Known limits of Method B:** DBSCAN's best settings still change with the seed and the training hearts (colour scale σ 1, 2 or 4; eps from the 2nd to the 35th percentile; extremes or split groups), which is why it ships as an average. Its settings were chosen to agree with Ref-1, so it is not independent of that reference; its pixel overlap with Ref-1 is below Method A's (Dice 0.880 vs 0.913); and strong shadows flip almost half of its dead pixels (Method A: two thirds). Like Method A, it reads the time-control hearts far above YHS.
 
-Results stored by pipeline 0.5.x show their stain ratio as Method C and no Method B; results from 0.3.0 or 0.4.0 show Method A only. To get every method, move the heart to the trash and import its scans again.
+Results stored before pipeline 0.7.0 keep the Method B numbers of model 1.0.0; import the heart again to measure it with model 2.0.0. Results stored by pipeline 0.5.x show their stain ratio as Method C and no Method B; results from 0.3.0 or 0.4.0 show Method A only. To get every method, move the heart to the trash and import its scans again.
 
 ## Method C, "stain ratio" (2026-11-24; Method B until 2026-11-25)
 
