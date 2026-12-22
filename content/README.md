@@ -1,6 +1,6 @@
 # Learn content
 
-Lessons, glossary and quizzes for Cardia's Learn section (PLAN.md §3). These are plain Markdown and JSON files, so biology reviewers can edit them without touching code. The web app bundles them at build time, so Learn works offline. Owner: Melove; everyone writes. The course is English only (PLAN.md D10).
+Lessons, glossary and quizzes for Cardia's Learn section (PLAN.md §3). These are plain Markdown and JSON files, so biology reviewers can edit them without touching code. The web app bundles them at build time, so Learn works offline. The course is English only (PLAN.md D10).
 
 ## Layout
 

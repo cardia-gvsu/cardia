@@ -1,5 +1,5 @@
 """Export (PLAN.md §1e, milestone 3): CSV tables, the ZIP bundle of a heart, and the Methods paragraph.
-The PDF report is the web app's report page printed (PLAN.md §6). Owner: Melove."""
+The PDF report is the web app's report page printed (PLAN.md §6)."""
 
 from .bundle import safe_name, write_bundle
 from .methods import methods_paragraphs

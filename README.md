@@ -2,9 +2,9 @@
 
 Cardia measures infarct size on scanned TTC heart slices automatically, and teaches the science behind it with an interactive 3D heart. It is built as a local web app first (a browser UI plus a Python engine on your own computer) and will become a desktop app for Windows and macOS.
 
-* **Live demo: <https://139-84-209-207.sslip.io>.** The real engine in public mode, redeployed on every push to `main` ([deploy/README.md](deploy/README.md)). Everyone who opens the link shares one library and can see, add and delete hearts (PLAN.md D14); backup, restore and the watch folder are off.
+* **Live demo: <https://139-84-209-207.sslip.io>.** The real engine in public mode, redeployed on every push to `main` ([deploy/README.md](deploy/README.md)). Everyone who opens the link shares one library and can see, add and delete hearts (PLAN.md D14); backup, restore, cloud sync and the watch folder are off, and each browser keeps its own settings.
 * The plan: [PLAN.md](PLAN.md)
-* Who does what, setup and workflow: [CONTRIBUTING.md](CONTRIBUTING.md)
+* Setup and the rules that keep results the same everywhere: [below](#setup-on-a-new-machine)
 
 ## Layout
 
@@ -22,13 +22,40 @@ Cardia measures infarct size on scanned TTC heart slices automatically, and teac
 ## Quick start
 
 ```bash
-scripts/setup.sh <your-github-username>
+scripts/setup.sh   # git hooks and engine environment; checks tools and data
 cd engine && uv run python -m cardia_api --mock   # the engine API with fake analysis, for UI work
 cd engine && uv run python -m cardia_api          # the real engine
 cd web && pnpm install --frozen-lockfile && pnpm dev   # the web app, in another terminal
 ```
 
 The engine listens on 127.0.0.1 only and prints a link that opens the app (the dev server on port 5173) with a fresh token. How the app uses it: [engine/cardia_api/README.md](engine/cardia_api/README.md).
+
+## Setup on a new machine
+
+Clone the repo and run `scripts/setup.sh`. Then:
+
+1. **Tools.** `setup.sh` reports anything missing. You need uv (any recent version; it installs Python 3.14.4 itself), Node 22.21.0 (`.nvmrc`, via nvm or fnm) and pnpm 10.20.0 (`corepack enable`).
+2. **Study data.** The GVSU study set (30 scans and 11 `.out` files from 8 hearts) is in `data/`, in git. `python3 scripts/check_data.py` must report `41/41 study files present and identical`. Never edit these files; if one changes, restore it with `git checkout -- data/`.
+3. **Reference material and models.** The notebook's saved results (`reference/results_local/`), the golden set (`reference/golden/`), the hand-marked hole outlines (`engine/annotations/`) and the model files (`engine/models/`) are in git. Two things are not: the notebook itself (22 MB, team Drive) and the research repo (`git clone https://github.com/Prince-Kunal/infarct-algorithms reference/research-repo`), which held the retired a\* cut. `uv run python -m training.calibrate_method_c` rebuilds Method C's cut file from the study scans, and `uv run python -m training.export_method_b` retrains and freezes Method B's 10 forests (about 1.5 hours). With the data and outlines in place, `cd engine && uv run python -m training.train_hole_model` rebuilds the hole model byte for byte, and `uv run python -m training.export_method_a` rebuilds Method A's forest file from the notebook's `final_model_K_Means_RF.joblib` in `reference/`.
+4. **VS Code.** Select `engine/.venv/bin/python` as the interpreter (Python: Select Interpreter).
+
+Re-run `scripts/setup.sh` whenever something seems off. It must print only `ok` lines.
+
+### Keeping every machine consistent
+
+| What | Pinned by | Rule |
+|---|---|---|
+| Python 3.14.4 + numpy 2.5.5, OpenCV 5.1.0, scikit-learn 1.9.1 … | `engine/.python-version`, `engine/uv.lock` | Install with `uv sync --locked`. Change versions only in a PR that says why |
+| Node 22.21.0, pnpm 10.20.0 | `.nvmrc`, `packageManager` in `web/package.json` | Install with `pnpm install --frozen-lockfile` |
+| Line endings, indentation | `.gitattributes`, `.editorconfig` | LF everywhere |
+| Study data | `scripts/study-data.sha256` | `check_data.py` must pass before running engine tests |
+| Model files | `engine/models/manifest.json` (SHA-256 per file, Phase 0) | The engine refuses a file whose hash doesn't match |
+| Formatting and lint | `ruff` (engine); `oxlint` (web) | CI runs them on every PR (`.github/workflows/engine.yml` on macOS + Linux, `.github/workflows/web.yml`) |
+| Git hooks | `.githooks/` via `core.hooksPath` | Set by `setup.sh` |
+
+* **Lab data in git (decided 2026-11-23).** The study set, models, hole outlines, notebook results and golden set are committed. The data is private but not secret: GVSU shared it for us to use as we like, deploying it included (confirmed 2026-11-28). Add new lab data only in a PR that says what it is and where it comes from.
+* **Engine output is fixed.** Porting code must not change any number (PLAN.md §7). An intended change bumps the pipeline version and regenerates the golden set, and the PR says why.
+* **Large files.** The pre-commit hook blocks pickled caches (`*.pkl`) and files over 5 MB, so the notebook (22 MB) and its caches stay on the team Drive.
 
 ## Study data at a glance
 
@@ -63,7 +90,7 @@ Held-out results from `engine/training/scorecard.py` (each heart scored by a mod
 
 Method B scores each held-out heart with the average of 10 forests, each tuned and trained on the other 7 hearts with its own seed. Averaging matters: one forest's heart error against Ref-1 is 5.6 ± 0.7 pp across the 10 seeds, and a heart's result has a standard deviation of 4.0 pp across seeds on average (1.5 pp for an average of 5 forests). The shipped model, tuned on all 8 hearts, now reads 2.5 pp from its held-out versions per slice (model 1.0.0: 11.2 pp); on the time-control hearts it gives 19.3 / 8.2 / 25.9 / 25.7% (model 1.0.0: 28.0 / 14.3 / 33.8 / 41.2%). **Known limits of Method B:** DBSCAN's best settings still change with the seed and the training hearts (colour scale σ 1, 2 or 4; eps from the 2nd to the 35th percentile; extremes or split groups), which is why it ships as an average. Its settings were chosen to agree with Ref-1, so it is not independent of that reference; its pixel overlap with Ref-1 is below Method A's (Dice 0.880 vs 0.913); and strong shadows flip almost half of its dead pixels (Method A: two thirds). Like Method A, it reads the time-control hearts far above YHS.
 
-Results stored before pipeline 0.7.0 keep the Method B numbers of model 1.0.0; import the heart again to measure it with model 2.0.0. Results stored by pipeline 0.5.x show their stain ratio as Method C and no Method B; results from 0.3.0 or 0.4.0 show Method A only. To get every method, move the heart to the trash and import its scans again.
+Results stored before pipeline 0.7.0 keep the Method B numbers of model 1.0.0; import the heart's scans again to measure it with model 2.0.0 (the new results take the old ones' place). Results stored by pipeline 0.5.x show their stain ratio as Method C and no Method B; results from 0.3.0 or 0.4.0 show Method A only. To get every method, move the heart to the trash and import its scans again.
 
 ## Method C, "stain ratio" (2026-11-24; Method B until 2026-11-25)
 
@@ -99,6 +126,6 @@ Both methods as the engine runs them, put through the same checks by `engine/tra
 | Same file twice | bit-identical | bit-identical | ✓ |
 
 * **What it means:** A agrees with the professor-based references, B with YHS, and they differ by 6–40 pp per heart. Expert tracings (Ref-2) are needed to say which is right (PLAN.md §13 items 9 and 13).
-* **Decisions (2026-11-23):** both methods are shown side by side with no "methods disagree" flag; only Method B's range is shown; Method A ships as is with its limits stated and a shadow warning. Ranges and the A-or-B choice are revisited once the app is built.
+* **Decisions (2026-11-23):** both methods are shown side by side with no "methods disagree" flag (a warning was added on 2026-12-22); only Method B's range is shown; Method A ships as is with its limits stated and a shadow warning. Ranges and the A-or-B choice are revisited once the app is built.
 * **Port checks:** the shared steps and Method B reproduce the notebook and the research repo exactly; Method A's frozen forest reproduces the notebook's printed results exactly (PLAN.md §2e).
 * **Golden set:** the 30 slices as the engine analyses them, in `reference/golden/`, checked by `engine/tests/test_golden.py` against the hashes in `engine/tests/golden/golden.sha256`.

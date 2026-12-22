@@ -1,32 +1,17 @@
 #!/usr/bin/env bash
 # One-time setup for a Cardia clone. Safe to re-run.
-#   scripts/setup.sh                 check everything
-#   scripts/setup.sh <github-user>   also set your commit identity for this repo
 set -uo pipefail
 cd "$(dirname "$0")/.."
 
-# GitHub username -> commit email (works with macOS's bash 3.2: no associative arrays)
-team_email() {
-  case "$1" in
-    Prince-Kunal) echo "kunalprince615@gmail.com" ;;
-    MeloveGupta) echo "melovegupta0406@gmail.com" ;;
-    *) echo "" ;;
-  esac
-}
 status=0
 say() { printf '%-10s %s\n' "$1" "$2"; }
 
-# 1. Commit identity (repo-local, so other projects on your machine are untouched)
-if [ "${1:-}" != "" ]; then
-  if [ -z "$(team_email "$1")" ]; then echo "Unknown team username '$1'. Use Prince-Kunal or MeloveGupta"; exit 1; fi
-  git config user.name "$1"
-  git config user.email "$(team_email "$1")"
-fi
+# 1. Commit identity: git needs one before the first commit
 name="$(git config user.name || true)"; email="$(git config user.email || true)"
-if [ -n "$name" ] && [ "$(team_email "$name")" = "$email" ]; then say ok "identity: $name <$email>"
-else say FIX "identity is '$name <$email>'. Run: scripts/setup.sh <your-github-username>"; status=1; fi
+if [ -n "$name" ] && [ -n "$email" ]; then say ok "identity: $name <$email>"
+else say FIX "no git identity. Set one: git config user.name <name>; git config user.email <email>"; status=1; fi
 
-# 2. Shared git hooks (identity check, no lab data, no AI attribution)
+# 2. Shared git hooks (no pickled caches or large files, no AI attribution)
 git config core.hooksPath .githooks && chmod +x .githooks/* && say ok "git hooks: .githooks"
 
 # 3. Pinned toolchain
@@ -46,7 +31,7 @@ fi
 if [ -x engine/.venv/bin/python ]; then py=engine/.venv/bin/python; else py=python3; fi
 log="$(mktemp)"
 if "$py" scripts/check_data.py >"$log" 2>&1; then say ok "data: $(tail -1 "$log")"
-else say FIX "data: $(tail -1 "$log"). Put the GVSU study files in data/ (see CONTRIBUTING.md)"; status=1; fi
+else say FIX "data: $(tail -1 "$log"). Put the GVSU study files in data/ (see README.md)"; status=1; fi
 rm -f "$log"
 
 exit $status

@@ -14,9 +14,9 @@ One server runs the engine and serves the web app; Caddy puts HTTPS in front on 
 
 ## What public mode changes
 
-`python -m cardia_api --public` (see `engine/cardia_api/settings.py`): no per-launch token, any Host the proxy forwards, the UI is the same origin, the watch folder is off, and library backup and restore return 403. The engine still listens on `127.0.0.1` only. The web build uses `VITE_CARDIA_PUBLIC=1` so it talks to its own address.
+`python -m cardia_api --public` (see `engine/cardia_api/settings.py`): no per-launch token, any Host the proxy forwards, the UI is the same origin, the watch folder is off, and library backup and restore, cloud sync, and saving settings or Learn progress return 403 (each browser keeps its own). The engine still listens on `127.0.0.1` only. The web build uses `VITE_CARDIA_PUBLIC=1` so it talks to its own address.
 
-**Everyone shares one library.** Anyone with the link can see, add and delete hearts. That is fine for a demo; for real use it needs accounts first.
+**Everyone shares one library.** Anyone with the link can see, add and delete hearts, and the app tells visitors so before they add a scan. That is fine for a demo; for real use it needs accounts first.
 
 ## Checking it
 
