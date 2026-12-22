@@ -5,9 +5,9 @@ describe('the landing story', () => {
   it('has the procedure in the lab’s order, ending with Cardia and the way in', () => {
     expect(CHAPTERS.map((c) => c.id)).toEqual([
       'hero',
-      'occlusion',
+      'ischemia',
       'reperfusion',
-      'excision',
+      'trimming',
       'slicing',
       'staining',
       'reading',
@@ -25,11 +25,13 @@ describe('the landing story', () => {
     expect(stateAt(firstStain).separate).toBe(1);
   });
 
-  it('beats while alive, ties and releases the LAD, and stops once the heart is removed', () => {
+  it('beats while alive, stops while all flow is stopped, recovers, and ends when the heart is taken off', () => {
     expect(stateAt(0).life).toBe(1);
-    expect(stateAt(1.6).block).toBe(1);
+    expect(stateAt(1.6).flow).toBe(0);
     expect(stateAt(1.7).ischaemia).toBeGreaterThan(0.5);
-    expect(stateAt(2.8).block).toBe(0);
+    expect(stateAt(2).life).toBeLessThan(0.1);
+    expect(stateAt(2.8).flow).toBe(1);
+    expect(stateAt(2.8).life).toBe(1);
     expect(stateAt(2.8).ischaemia).toBe(0);
     expect(stateAt(3.3).life).toBe(0);
     expect(stateAt(3.7).trim).toBe(1);

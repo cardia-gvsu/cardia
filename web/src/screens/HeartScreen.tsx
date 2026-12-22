@@ -9,7 +9,7 @@ import { ErrorNote, MethodsPanel } from '../components/ui';
 import { DASH, METHOD_SHORT, QC_LABEL, date, mg, methodOrder, missingMethodsNote, pct, plural, shortHash } from '../lib/format';
 import { useTitle } from '../lib/hooks';
 import { typedWeight } from '../lib/filenames';
-import { heartMethod, slicePct } from '../lib/report';
+import { DISAGREE_PP, disagrees, heartMethod, slicePct } from '../lib/report';
 import { href, navigate } from '../lib/router';
 import { useApp, useResource } from '../state';
 
@@ -327,6 +327,11 @@ function Slices({ heart, onSaved }: { heart: Heart; onSaved: (h: Heart) => void 
                 ))}
                 <td>
                   <div className="flags">
+                    {disagrees(s) && (
+                      <span className="badge warn" title={`The highest and lowest method are ${DISAGREE_PP} points or more apart on this slice`}>
+                        Methods disagree
+                      </span>
+                    )}
                     {s.qc_flags.map((f) => (
                       <span key={f} className={`badge ${f === 'unvalidated_input' || f === 'many_unsure' ? 'warn' : ''}`} title={QC_LABEL[f]}>
                         {QC_SHORT[f] ?? f}
@@ -495,6 +500,7 @@ export function HeartScreen({ heartKey }: { heartKey: string }) {
         h.slices.length > 0 && (
           <p className="note warn">
             These slices were analysed by different pipeline versions, so they can't be combined into heart numbers.
+            Import the heart's scans again: the new results take the old ones' place.
           </p>
         )
       )}

@@ -1,6 +1,6 @@
 # Cardia web app
 
-The browser UI for Cardia: Analyze (import, library, reports) and Learn (lessons, quizzes, 3D heart). It talks to the local engine API (`engine/cardia_api`, PLAN.md §6) and never sends scans anywhere else. The public demo (<https://139-84-209-207.sslip.io>, PLAN.md D14) is the same app built with `VITE_CARDIA_PUBLIC=1`, which talks to the engine at its own address.
+The browser UI for Cardia: Analyze (import, library, reports) and Learn (lessons, quizzes, 3D heart). It talks to the local engine API (`engine/cardia_api`, PLAN.md §6) and sends scans nowhere else unless cloud sync is on. The public demo (<https://139-84-209-207.sslip.io>, PLAN.md D14) is the same app built with `VITE_CARDIA_PUBLIC=1`, which talks to the engine at its own address, says that scans are uploaded, and keeps settings and Learn progress in each browser (`src/lib/site.ts`).
 
 ```bash
 pnpm install --frozen-lockfile   # exact versions from pnpm-lock.yaml
@@ -10,7 +10,7 @@ pnpm lint                        # oxlint
 pnpm test                        # Vitest (happy-dom)
 ```
 
-Node 22.21.0 (`../.nvmrc`) and pnpm 10.20.0 (`packageManager` in package.json) are pinned. Run `corepack enable` once so the right pnpm is used. CI runs lint, build and test on every PR (`.github/workflows/web.yml`). Owner: Prince. The Learn engine (`src/learn/`) is owned by Melove (see `../CONTRIBUTING.md`).
+Node 22.21.0 (`../.nvmrc`) and pnpm 10.20.0 (`packageManager` in package.json) are pinned. Run `corepack enable` once so the right pnpm is used. CI runs lint, build and test on every PR (`.github/workflows/web.yml`).
 
 ## Running it
 
@@ -29,7 +29,7 @@ With `--mock`, any picture of a pink or red shape on white paper works as a scan
 |---|---|
 | `src/App.tsx` | Connects to the engine, then shows the screen the route asks for |
 | `src/api/` | `client.ts` (every engine call, with the token), `connection.ts` (the engine link), `types.gen.ts` (generated from the API contract: `cd ../engine && uv run python -m cardia_api.openapi`; never edit by hand) |
-| `src/landing/` | The landing page (`#/`): one heart's story told by scrolling, from LAD occlusion to slicing, TTC staining and the microscope, ending on a real study slice (`public/landing/`, slice 210IS109 with its golden Method A mask). `story.ts` is the timeline (pure, tested), `world.ts` builds and moves the three.js world, `tissue.ts` holds the shaders. In development, `?u=4.5&still` holds the scene at a moment of the story |
+| `src/landing/` | The landing page (`#/`): one heart's story told by scrolling, from stopped flow (the whole heart, as in the study its scans come from) to slicing, TTC staining and the microscope, ending on a real study slice (`public/landing/`, slice 210IS109 with its golden Method A mask). `story.ts` is the timeline (pure, tested), `world.ts` builds and moves the three.js world, `tissue.ts` holds the shaders. In development, `?u=4.5&still` holds the scene at a moment of the story |
 | `src/screens/` | Library, Import, Processing, Heart, Settings (PLAN.md §9 screens 1, 2, 3, 11) |
 | `src/learn/` | Learn (screens 7, 8, 9): lesson format parser, course map and tracks, lesson player, quizzes, glossary, spaced review, progress (kept in the browser until cloud sync). As a game (`game.ts`, `GameParts.tsx`): the course is a path of units, with XP (logged per day in progress, so it syncs), a daily goal, streaks, hearts and a combo inside a lesson, synthesized sounds, and Tetra, the TTC-drop mascot. Lessons come from `../content/` (see its README). Owner: Melove |
 | `src/heart/` | The heart for Learn: a 2D diagram driven by each lesson step's scene (view, highlights, labels, animations; shapes in `geometry.ts`), and the 2D fallback for the 3D heart |

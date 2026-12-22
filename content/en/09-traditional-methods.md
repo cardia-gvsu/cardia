@@ -10,6 +10,7 @@ sources:
   - "Schneider CA, Rasband WS, Eliceiri KW. NIH Image to ImageJ: 25 years of image analysis. Nat Methods. 2012;9(7):671–675."
   - "Kim RJ, Fieno DS, Parrish TB, et al. Relationship of MRI delayed contrast enhancement to irreversible injury, infarct age, and contractile function. Circulation. 1999;100(19):1992–2002."
   - "Fishbein MC, Meerbaum S, Rit J, et al. Early phase acute myocardial infarct size quantification: validation of the triphenyl tetrazolium chloride tissue enzyme staining technique. Am Heart J. 1981;101(5):593–600."
+  - "Riess ML, Rhodes SS, Stowe DF, Aldakkak M, Camara AKS. Comparison of cumulative planimetry versus manual dissection to assess experimental infarct size in isolated hearts. J Pharmacol Toxicol Methods. 2009;60(3):275–280."
 reviewed_by: ""
 ---
 
@@ -21,7 +22,7 @@ TTC staining has been used to measure infarcts since the 1980s. The staining is 
 
 ## Weighing
 
-The most direct way, met in module 8: cut the **[pale tissue](part:infarct)** away from the red with a fine blade and weigh both. This [gravimetric](term:gravimetric) method is the gold standard, but it is slow, takes skill, and leaves nothing to look at again.
+One way, met in module 8: cut the **[pale tissue](part:infarct)** away from the red with a fine blade and weigh both. This [gravimetric](term:gravimetric) method is slow, takes skill, and leaves nothing to look at again. It also reads too high: a 2009 study of 141 guinea pig hearts, the one Cardia's own hearts come from, found that it overestimates the infarct and that tracing scans appears to be the better method.
 
 ::scene{camera="ttc" highlight="myocardium,lv-cavity,infarct" labels="auto"}
 
@@ -65,7 +66,7 @@ Patients' hearts cannot be sliced, so infarcts are measured by imaging. The refe
 
 :::quiz{type="match" id="m9-methods"}
 Match each method with where it is used.
-- Weighing the pale tissue = The lab, as the gold standard
+- Weighing the pale tissue = The lab, though it reads too high
 - Tracing on scans = The lab, most often
 - Histology = Older infarcts, cell by cell
 - Cardiac MRI = Patients

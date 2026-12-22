@@ -9,6 +9,7 @@
 
 import { useEffect, useSyncExternalStore } from 'react';
 import type { Route } from './router';
+import { onWhere } from './site';
 
 export type TourStepId = 'welcome' | 'import' | 'processing' | 'numbers' | 'report' | 'slices' | 'layers' | 'export' | 'done';
 
@@ -45,7 +46,7 @@ export const TOUR: TourStep[] = [
   {
     id: 'processing',
     title: 'The analysis runs here',
-    body: 'Each slice goes through all three methods on this computer, a few seconds each and several at once. You could leave this page and it would keep running. When it is finished, press Open heart.',
+    body: `Each slice goes through all three methods ${onWhere()}, a few seconds each and several at once. You could leave this page and it would keep running. When it is finished, press Open heart.`,
     on: ['job'],
     target: ['filed', 'progress'],
     advanceOn: 'heart',

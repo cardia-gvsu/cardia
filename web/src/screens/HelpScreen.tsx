@@ -4,6 +4,8 @@
 
 import { useContext, useState } from 'react';
 import { href } from '../lib/router';
+import { DISAGREE_PP } from '../lib/report';
+import { PUBLIC_UPLOAD_NOTICE, isPublicSite } from '../lib/site';
 import { SHORTCUTS } from '../lib/shortcuts';
 import { startTour } from '../lib/tour';
 import { useTitle } from '../lib/hooks';
@@ -17,6 +19,13 @@ const FLAGS: { flag: string; title: string; means: string; todo: string }[] = [
     means:
       'For many pixels the random forest gave a probability between 0.35 and 0.65: neither clearly dead nor clearly alive. Pale-pink tissue, uneven staining, shadows and blur cause it.',
     todo: 'Look at the slice’s probability heatmap. If shadows or glare cover the slice, rescan it flat and evenly lit. Compare with Methods B and C before relying on the number.',
+  },
+  {
+    flag: 'methods_disagree',
+    title: `The methods are ${DISAGREE_PP} points or more apart`,
+    means:
+      'Cardia compares the highest and the lowest of the three methods’ dead percentages. They usually differ, because they draw the line in different places; a gap this wide means at least one of them is badly wrong on this slice, and Cardia cannot tell which.',
+    todo: 'Don’t rely on any of the numbers yet. Open the slice, compare the dead maps with the scan by eye, and trace the slice by hand if it matters to your result.',
   },
   {
     flag: 'uncertain_holes',
@@ -44,11 +53,11 @@ const FLAGS: { flag: string; title: string; means: string; todo: string }[] = [
 const FAQ: { q: string; a: string }[] = [
   {
     q: 'Why does every heart have three results?',
-    a: 'Cardia measures with three methods. Methods A and B are machine learning: a random forest reads 22 numbers per pixel, and only its teacher differs (K-Means colour groups for A, DBSCAN colour groups for B), so they are shown side by side to compare. Method C is a colour rule with no machine learning: tissue holding less than half the red stain of living muscle. They draw the line between dead and alive in different places and can differ by tens of percentage points. Until expert tracings show which is closer to the truth, reports show all three, leading with the one chosen in Settings. Learn module 10 explains them.',
+    a: 'Cardia measures with three methods. Methods A and B are machine learning: a random forest reads 22 numbers per pixel, and only its teacher differs (K-Means colour groups for A, DBSCAN colour groups for B), so they are shown side by side to compare. Method C is a colour rule with no machine learning: tissue holding less than half the red stain of living muscle. They draw the line between dead and alive in different places and can differ by tens of percentage points. Until expert tracings show which is closer to the truth, reports show all three, leading with the one chosen in Settings, and warn when they are 30 points or more apart on a slice. Learn module 10 explains them.',
   },
   {
     q: 'My hand tracing gives a different number. Which is right?',
-    a: 'Neither is certain. Hand tracing differs between people and between days; Cardia gives the same number for the same scan every time, but its methods have known limits. The gravimetric method (cutting out and weighing the pale tissue) is the gold standard; Learn module 9 compares the methods.',
+    a: 'Neither is certain. Hand tracing differs between people and between days; Cardia gives the same number for the same scan every time, but its methods have known limits. Cutting out and weighing the pale tissue is no gold standard either: the 2009 study Cardia’s hearts come from found that it overestimates the infarct, and that tracing scans appears better. Learn modules 8 and 9 compare the methods.',
   },
   {
     q: 'What do “unsure” and “borderline” mean?',
@@ -56,7 +65,10 @@ const FAQ: { q: string; a: string }[] = [
   },
   {
     q: 'Does my data leave this computer?',
-    a: 'Not unless you turn on cloud sync and sign in. The engine runs on this computer and listens only to it. With sync on, the library goes to your workspace; original scans go only if the workspace opts in.',
+    // On the public site it does: say so (lib/site.ts).
+    a: isPublicSite()
+      ? `Yes. This is the public site: there is no sign-in. ${PUBLIC_UPLOAD_NOTICE} To keep scans on your own computer, run Cardia there instead.`
+      : 'Not unless you turn on cloud sync and sign in. The engine runs on this computer and listens only to it. With sync on, the library goes to your workspace; original scans go only if the workspace opts in.',
   },
   {
     q: 'How do I move my library to another computer?',
@@ -89,7 +101,7 @@ const NEW: { version: string; items: string[] }[] = [
     items: [
       'Backup and restore of the whole library as one file.',
       'Each heart’s report places it among the study hearts measured the same way.',
-      'Learn: all twelve modules (drafts), the gravimetric gold standard, and the heart in 3D with a switch to the redrawn 2D diagram.',
+      'Learn: all twelve modules (drafts), the weighing (gravimetric) method, and the heart in 3D with a switch to the redrawn 2D diagram.',
     ],
   },
   {
@@ -157,8 +169,17 @@ export function HelpScreen() {
         </div>
         <ol className="help-steps">
           <li>
-            <strong>Start the engine</strong> on this computer and open the link it prints. The analysis runs here; scans never
-            leave the computer.
+            {isPublicSite() ? (
+              <>
+                <strong>Nothing to install</strong>: this is the public site. Scans you add are uploaded to the Cardia server and
+                join a library every visitor can see, so don&apos;t add anything private.
+              </>
+            ) : (
+              <>
+                <strong>Start the engine</strong> on this computer and open the link it prints. The analysis runs here; scans
+                leave the computer only if you turn on cloud sync and your workspace opts in to scans.
+              </>
+            )}
           </li>
           <li>
             <strong>

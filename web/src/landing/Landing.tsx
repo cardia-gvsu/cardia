@@ -9,6 +9,7 @@ import { BrandMark } from '../components/BrandMark';
 import { webglAvailable } from '../heart3d/mode';
 import { reducedMotion } from '../heart/timeline';
 import { useTitle } from '../lib/hooks';
+import { isPublicSite, onWhere } from '../lib/site';
 import { scrollPageTo } from '../lib/scroll';
 import type { LabelRefs } from './world';
 import { DARK_STAGE } from './stage';
@@ -27,7 +28,7 @@ const FINALE = {
   ],
 };
 
-const SLICE_NAMES = ['1 · apex', '2', '3', '4', '5', '6 · base'];
+const SLICE_NAMES = ['1 · apex', '2', '3', '4 · base'];
 const PART_LABELS: { id: string; text: string; tone: 'living' | 'dead' | 'plain' }[] = [
   { id: 'living', text: 'Living muscle', tone: 'living' },
   { id: 'infarct', text: 'Infarct', tone: 'dead' },
@@ -339,7 +340,7 @@ export function Landing() {
                     <span className="eyebrow">The lab</span>
                     <strong>Analyse your slices</strong>
                     <span className="door-text">
-                      Drop in scanned TTC slices. Three methods measure every one, on this computer, with reports you can export and print.
+                      Drop in scanned TTC slices. Three methods measure every one, {onWhere()}, with reports you can export and print.
                     </span>
                     <span className="door-go">Open the lab →</span>
                   </a>
@@ -370,7 +371,11 @@ export function Landing() {
                   <span>
                     <BrandMark size={20} /> Cardia
                   </span>
-                  <span>Analysis runs on this computer. Nothing leaves it unless you turn on sync.</span>
+                  <span>
+                    {isPublicSite()
+                      ? 'Scans you add are uploaded to the Cardia server, into a library every visitor can see.'
+                      : 'Analysis runs on this computer. Nothing leaves it unless you turn on sync.'}
+                  </span>
                   <span>
                     Heart model: “<a href="https://sketchfab.com/3d-models/realistic-human-heart-3f8072336ce94d18b3d0d055a1ece089">Realistic Human Heart</a>”
                     by neshallads, <a href="http://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>

@@ -8,6 +8,7 @@ import { ErrorNote } from '../components/ui';
 import { dateTime, plural } from '../lib/format';
 import { SYNC_LABEL, SYNC_TONE, signedIn } from '../lib/sync';
 import { useTitle } from '../lib/hooks';
+import { isPublicSite } from '../lib/site';
 import { useApp, useResource } from '../state';
 
 function SyncBadgeState({ state }: { state: SyncStatus['state'] }) {
@@ -41,14 +42,15 @@ export function SyncScreen() {
         <div>
           <h1>Cloud sync</h1>
           <p className="subtitle">
-            Your library and Learn progress on every computer you sign in on, and shared with your lab. Analysis always runs
-            on this computer, and the library here works the same without sync.
+            Your library and Learn progress on every computer you sign in on, and shared with your lab. {isPublicSite()
+              ? 'It is for Cardia on your own computer; the public site has it off.'
+              : 'Analysis always runs on this computer, and the library here works the same without sync.'}
           </p>
         </div>
         {signedIn(s) && <SyncBadgeState state={s.state} />}
       </div>
       <ErrorNote error={status.error} />
-      {s?.state === 'not_configured' && <NotSetUp />}
+      {s?.state === 'not_configured' && !isPublicSite() && <NotSetUp />}
       {s?.state === 'signed_out' && (
         <SignIn busy={busy} lastError={s.error} onSignIn={(email, password, create) => act('sign-in', () => client.syncSignIn(email, password, create))} />
       )}

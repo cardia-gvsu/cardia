@@ -17,9 +17,9 @@ export const onEpicardium = (deg: number, t: number, lift = 0.016) => at((deg * 
 /** Cut faces stop just short of the outer surface, so no seam shows where slices meet. */
 const RECESS = 0.004;
 
-/** Where the slicer's blades cut, as heights 0 (apex) → 1 (base). Six slices; above the last cut is
+/** Where the slicer's blades cut, as heights 0 (apex) → 1 (base). Four slices, as the study's hearts have 3 or 4; above the last cut is
  *  the base with the atria and great vessels, which is trimmed away first. */
-export const CUTS = [0, 0.15, 0.3, 0.45, 0.6, 0.75, 0.9];
+export const CUTS = [0, 0.225, 0.45, 0.675, 0.9];
 export const SLICES = CUTS.length - 1;
 export const TRIM_FROM = CUTS[CUTS.length - 1];
 

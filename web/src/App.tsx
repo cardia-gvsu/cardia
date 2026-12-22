@@ -17,6 +17,7 @@ import { HelpScreen } from './screens/HelpScreen';
 import { connectProgress } from './learn/progress';
 import { LearnApp } from './learn/LearnApp';
 import { Landing } from './landing/Landing';
+import { isPublicSite, saveVisitorSettings, withVisitorSettings } from './lib/site';
 import { OFFLINE_ROUTES, type Route, useRoute } from './lib/router';
 import { AppContext, type AppState } from './state';
 
@@ -72,7 +73,7 @@ export default function App({ initial }: { initial?: Connection | null }) {
     if (!client) return;
     try {
       const [info, settings] = await Promise.all([client.engine(), client.getSettings()]);
-      setStatus({ kind: 'ready', info, settings });
+      setStatus({ kind: 'ready', info, settings: isPublicSite() ? withVisitorSettings(settings) : settings });
     } catch (e) {
       if (e instanceof EngineError && e.offline) setStatus({ kind: 'offline' });
       else {
@@ -105,10 +106,11 @@ export default function App({ initial }: { initial?: Connection | null }) {
 
   useEffect(() => applyLook(status.kind === 'ready' ? status.settings : undefined), [status]);
 
-  // Learn progress goes through the engine, so cloud sync carries it to other computers.
+  // Learn progress goes through the engine, so cloud sync carries it to other computers. The public site's
+  // engine is shared by every visitor, so there it stays in the browser.
   const ready = status.kind === 'ready';
   useEffect(() => {
-    if (!ready || !client) return;
+    if (!ready || !client || isPublicSite()) return;
     return connectProgress({
       pull: () => client.getLearnProgress().then((d) => d.progress),
       push: (p) => client.putLearnProgress(p),
@@ -131,6 +133,10 @@ export default function App({ initial }: { initial?: Connection | null }) {
       saveSettings: async (next) => {
         const before = status.settings;
         setStatus({ kind: 'ready', info: status.info, settings: next });
+        if (isPublicSite()) {
+          saveVisitorSettings(next); // the engine is everyone's: a visitor's choices are theirs alone
+          return;
+        }
         try {
           const saved = await client.putSettings(next);
           setStatus({ kind: 'ready', info: status.info, settings: saved });

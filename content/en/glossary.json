@@ -106,7 +106,7 @@
   },
   "gravimetric": {
     "title": "Gravimetric method",
-    "short": "Measuring an infarct by weight: after TTC staining, the pale (dead) tissue is cut away from the red (living) tissue and both are weighed. Widely treated as the gold standard.",
+    "short": "Measuring an infarct by weight: after TTC staining, the pale (dead) tissue is cut away from the red (living) tissue and both are weighed. It tends to overestimate the infarct, because the stain doesn't soak through a thick slice and the cut is never clean.",
     "lesson": 8
   },
   "heart": {

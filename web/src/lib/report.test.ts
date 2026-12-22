@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { fileNameOf } from '../api/client';
 import type { HeartSlice, SliceResult } from '../api/types.gen';
-import { composition, confidenceOf, correlation, heartQuality, sharedParts, sliceMissing, sliceReasons, sliceSummary } from './report';
+import { composition, confidenceOf, correlation, heartQuality, sharedParts, disagrees, methodGap, sliceMissing, sliceReasons, sliceSummary } from './report';
 
 function slice(extra: Partial<SliceResult> = {}): SliceResult {
   return {
@@ -94,6 +94,31 @@ describe('slice report', () => {
       ['Borderline (40–60% of the stain)', 100, 10],
     ]);
     expect(sharedParts(slice({ mm2_per_px: null }))[0]).toEqual({ label: 'Holes removed', px: 50, mm2: null, pctOfTissue: 5 });
+  });
+});
+
+describe('methods that disagree badly', () => {
+  // Control heart 119, slice IS80: a heart that was never starved, read as 80% dead by Method A.
+  const bad = { method_a: { ...slice().method_a, dead_pct: 80.2 }, method_b: { ...slice().method_b!, dead_pct: 82.8 }, method_c: { ...slice().method_c!, dead_pct: 18.5 } };
+
+  it('measures the gap over the methods a slice has', () => {
+    expect(methodGap([80.2, 82.8, 18.5])).toBeCloseTo(64.3);
+    expect(methodGap([80.2, null, undefined])).toBeNull();
+    expect(methodGap([])).toBeNull();
+  });
+
+  it('warns on the slice, and lowers its confidence', () => {
+    const reasons = sliceReasons(slice(bad), 80);
+    expect(reasons.map((r) => r.key)).toEqual(['methods_disagree']);
+    expect(reasons[0].text).toContain('64 points apart');
+    expect(confidenceOf(reasons)).toBe('medium');
+  });
+
+  it('warns from 30 points, not below', () => {
+    const at = (a: number, c: number) => disagrees({ ...hs(80), method_a_dead_pct: a, method_b_dead_pct: a, method_c_dead_pct: c });
+    expect(at(50, 20)).toBe(true);
+    expect(at(49.9, 20)).toBe(false);
+    expect(heartQuality([{ ...hs(80), method_a_dead_pct: 60 }, hs(90)], []).reasons.map((r) => r.key)).toEqual(['methods_disagree']);
   });
 });
 

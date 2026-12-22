@@ -2,6 +2,8 @@
 // The engine prints a link like http://localhost:5173/#engine=http%3A%2F%2F127.0.0.1%3A8765&token=…
 // The token is new at every launch, so a stored one may be stale: a 401 sends the user back to connect.
 
+import { isPublicSite } from '../lib/site';
+
 export interface Connection {
   url: string;
   token: string;
@@ -49,7 +51,7 @@ export function saveConnection(c: Connection | null): void {
  *  The engine's link opens the landing page, the app's front door; the lab is one click from there. */
 export function connectionAtStartup(): Connection | null {
   // A public deployment: this page came from the engine itself, so the engine is here and needs no token.
-  if (import.meta.env.VITE_CARDIA_PUBLIC === '1') return { url: window.location.origin, token: '' };
+  if (isPublicSite()) return { url: window.location.origin, token: '' };
   const fromHash = window.location.hash.includes('token=') ? parseLink(window.location.hash) : null;
   if (fromHash) {
     saveConnection(fromHash);
