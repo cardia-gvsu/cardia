@@ -10,7 +10,7 @@ pnpm lint                        # oxlint
 pnpm test                        # Vitest (happy-dom)
 ```
 
-Node 22.21.0 (`../.nvmrc`) and pnpm 10.20.0 (`packageManager` in package.json) are pinned. Run `corepack enable` once so the right pnpm is used. CI runs lint, build and test on every PR (`.github/workflows/web.yml`). Owner: Krrish. The Learn engine (`src/learn/`) is owned by Melove (see `../CONTRIBUTING.md`).
+Node 22.21.0 (`../.nvmrc`) and pnpm 10.20.0 (`packageManager` in package.json) are pinned. Run `corepack enable` once so the right pnpm is used. CI runs lint, build and test on every PR (`.github/workflows/web.yml`). Owner: Prince. The Learn engine (`src/learn/`) is owned by Melove (see `../CONTRIBUTING.md`).
 
 ## Running it
 

@@ -1,6 +1,6 @@
 # Cardia: notes for Claude Code sessions
 
-Three people work on this repo from different machines. Read [PLAN.md](PLAN.md) for the product and [CONTRIBUTING.md](CONTRIBUTING.md) for ownership and workflow.
+Two people work on this repo from different machines. Read [PLAN.md](PLAN.md) for the product and [CONTRIBUTING.md](CONTRIBUTING.md) for ownership and workflow.
 
 ## Rules
 

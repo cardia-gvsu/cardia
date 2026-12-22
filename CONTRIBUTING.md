@@ -1,16 +1,15 @@
 # Working on Cardia
 
-How the three of us split the work, push code, and keep every machine giving the same results.
+How the two of us split the work, push code, and keep every machine giving the same results.
 
 ## Who we are
 
 | Person | GitHub | Commit email | Owns |
 |---|---|---|---|
-| Prince | `Prince-Kunal` | kunalprince615@gmail.com | Repo maintainer. Engine shared steps, hole model, Method C (stain ratio), local API, cloud sync, desktop phase |
+| Prince | `Prince-Kunal` | kunalprince615@gmail.com | Repo maintainer. Engine shared steps, hole model, Method C (stain ratio), local API, cloud sync, desktop phase. Web app: shell, landing page, Analyze screens (import, library, reports), 3D heart, polish |
 | Melove | `MeloveGupta` | melovegupta0406@gmail.com | Methods A and B (both from the notebooks), golden set and parity tests, export (PDF/CSV/ZIP, Methods paragraph), Learn engine and quizzes, lead on lesson content |
-| Krrish | `krrishverma1805-web` | krrishverma1805@gmail.com | Web app: shell, landing page, Analyze screens (import, library, reports), 3D heart, polish |
 
-The split follows what each of us already built. Prince wrote `ttc/` and the hole scorer, and Melove wrote the notebooks, the source of Methods A and B. Krrish starts on the web app, which needs nothing from Phase 0. Owners review PRs in their area (`.github/CODEOWNERS`). Anyone may work anywhere, but the owner approves.
+The split follows what each of us already built. Prince wrote `ttc/` and the hole scorer, and Melove wrote the notebooks, the source of Methods A and B. Owners review PRs in their area (`.github/CODEOWNERS`). Anyone may work anywhere, but the owner approves.
 
 ### Milestones by owner (see PLAN.md §11)
 
@@ -18,14 +17,14 @@ The split follows what each of us already built. Prince wrote `ttc/` and the hol
 |---|---|---|---|
 | 0 | Phase 0: lock both methods, one scorecard, golden set | Prince (shared steps, holes, B) + Melove (A, golden set) | now |
 | 1 | Engine API: local FastAPI server, OpenAPI contract | Prince | contract in week 1, so the web app can use mock data |
-| 2 | Web shell: library, import, processing, settings | Krrish | now, on mock data |
-| 3 | Reports and export | Krrish (screens) + Melove (export, Methods paragraph) | after 1 |
+| 2 | Web shell: library, import, processing, settings | Prince | now, on mock data |
+| 3 | Reports and export | Prince (screens) + Melove (export, Methods paragraph) | after 1 |
 | 4 | Cloud sync | Prince | after 2 |
 | 5 | Learn engine: lesson player, quizzes, progress | Melove | now |
-| 6 | 3D heart | Krrish | now |
+| 6 | 3D heart | Prince | now |
 | 7 | Learn content v1 | Melove leads, all write, GVSU reviews | now |
 | 8 | ~~Languages wave 1~~ | dropped (PLAN.md D10) | — |
-| 9 | Polish, About & Help | Krrish + Prince | late |
+| 9 | Polish, About & Help | Prince | late |
 | 10 | Pilot | all | last |
 | 11 | Desktop (Electron, Windows + macOS) | Prince | when we have a Windows machine |
 

@@ -25,14 +25,14 @@
 /engine/cardia_api/export/      @MeloveGupta
 
 # Web app: shell, Analyze screens, 3D heart
-/web/                           @krrishverma1805-web
+/web/                           @Prince-Kunal
 # Generated from the engine's API contract (cardia_api.openapi), so it changes with the engine
 /web/src/api/types.gen.ts       @Prince-Kunal
 
 # Learn: lesson player, quizzes, lesson content
 /web/src/learn/                 @MeloveGupta
-/content/                       @MeloveGupta @krrishverma1805-web
+/content/                       @MeloveGupta
 
 # Shared decisions need everyone
-/PLAN.md                        @Prince-Kunal @MeloveGupta @krrishverma1805-web
-/CONTRIBUTING.md                @Prince-Kunal @MeloveGupta @krrishverma1805-web
+/PLAN.md                        @Prince-Kunal @MeloveGupta
+/CONTRIBUTING.md                @Prince-Kunal @MeloveGupta

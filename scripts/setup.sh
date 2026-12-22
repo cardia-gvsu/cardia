@@ -10,7 +10,6 @@ team_email() {
   case "$1" in
     Prince-Kunal) echo "kunalprince615@gmail.com" ;;
     MeloveGupta) echo "melovegupta0406@gmail.com" ;;
-    krrishverma1805-web) echo "krrishverma1805@gmail.com" ;;
     *) echo "" ;;
   esac
 }
@@ -19,7 +18,7 @@ say() { printf '%-10s %s\n' "$1" "$2"; }
 
 # 1. Commit identity (repo-local, so other projects on your machine are untouched)
 if [ "${1:-}" != "" ]; then
-  if [ -z "$(team_email "$1")" ]; then echo "Unknown team username '$1'. Use Prince-Kunal, MeloveGupta or krrishverma1805-web"; exit 1; fi
+  if [ -z "$(team_email "$1")" ]; then echo "Unknown team username '$1'. Use Prince-Kunal or MeloveGupta"; exit 1; fi
   git config user.name "$1"
   git config user.email "$(team_email "$1")"
 fi

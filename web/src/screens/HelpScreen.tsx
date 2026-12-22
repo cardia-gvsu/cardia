@@ -258,7 +258,7 @@ export function HelpScreen() {
           paste. Until the team publishes a paper, cite the software as:
         </p>
         <p className="methods-text">
-          Kunal P, Gupta M, Verma K. Cardia: automated infarct measurement in TTC-stained heart slices, analysis pipeline{' '}
+          Kunal P, Gupta M. Cardia: automated infarct measurement in TTC-stained heart slices, analysis pipeline{' '}
           {pipeline ?? '(version)'}. Software, {year}.
         </p>
       </section>
@@ -266,7 +266,7 @@ export function HelpScreen() {
       <section id="credits" className="card stack" aria-labelledby="credits-title">
         <h2 id="credits-title">Credits and licences</h2>
         <p>
-          Made by Prince Kunal, Melove Gupta and Krrish Verma, with the GVSU lab whose TTC-stained guinea pig slices it was built
+          Made by Prince Kunal and Melove Gupta, with the GVSU lab whose TTC-stained guinea pig slices it was built
           and checked on.
         </p>
         <p className="muted">
