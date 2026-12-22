@@ -5,7 +5,8 @@ experiment details, typed weights, tags, favourites, settings and the watch fold
 
 A finished slice joins the heart with the same label (the heart ID from its file name, or one typed
 at import) among hearts not in the trash, so new slices of heart 206 join the existing heart 206.
-A slice belongs to one heart at a time. Deleting a heart moves it to the trash; after 30 days it is
+A slice belongs to one heart at a time, and a heart holds each scan once: importing a scan again (after
+a pipeline update, say) puts the new result in the old one's place. Deleting a heart moves it to the trash; after 30 days it is
 removed for good (its slice results stay on disk).
 """
 
@@ -13,6 +14,7 @@ import json
 import sqlite3
 import threading
 import uuid
+from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
@@ -138,8 +140,18 @@ class Library:
 
     # hearts ------------------------------------------------------------------------------------
 
-    def add_slice(self, slice_id: str, label: str, typed_weight_mg: float | None = None) -> str:
-        """File a finished slice into the heart with this label (made if needed); returns the heart key."""
+    def add_slice(
+        self,
+        slice_id: str,
+        label: str,
+        typed_weight_mg: float | None = None,
+        same_scan: Callable[[str], bool] = lambda slice_id: False,
+    ) -> str:
+        """File a finished slice into the heart with this label (made if needed); returns the heart key.
+
+        `same_scan` says whether another slice is of the same image. Such a slice in the heart is an
+        earlier result of this scan, so the new one takes its place (order and typed weight kept).
+        """
         with self._tx() as db:
             row = db.execute("SELECT heart_key FROM heart_slices WHERE slice_id = ?", (slice_id,)).fetchone()
             if row is not None:
@@ -165,9 +177,13 @@ class Library:
                 self._enqueue(db, "heart", key, now)
             else:
                 key = heart["heart_key"]
-            (pos,) = db.execute(
-                "SELECT COALESCE(MAX(position) + 1, 0) FROM heart_slices WHERE heart_key = ?", (key,)
-            ).fetchone()
+            members = db.execute("SELECT * FROM heart_slices WHERE heart_key = ? ORDER BY position", (key,)).fetchall()
+            earlier = [m for m in members if same_scan(m["slice_id"])]
+            if earlier:
+                pos, kept_weight = self._detach(db, earlier, now)
+                typed_weight_mg = kept_weight if typed_weight_mg is None else typed_weight_mg
+            else:
+                pos = members[-1]["position"] + 1 if members else 0
             db.execute(
                 "INSERT INTO heart_slices (slice_id, heart_key, position, typed_weight_mg, added_at, changed_at) "
                 "VALUES (?, ?, ?, ?, ?, ?)",
@@ -177,6 +193,46 @@ class Library:
             self._enqueue(db, "result", slice_id, now)
             self._enqueue(db, "membership", slice_id, now)
             return key
+
+    def _detach(self, db, rows: list, now: str) -> tuple[int, float | None]:
+        """Take slices out of their heart (their results stay on disk). Returns the first one's position
+        and the first weight typed for any of them, for the slice that takes their place."""
+        for r in rows:
+            db.execute("DELETE FROM heart_slices WHERE slice_id = ?", (r["slice_id"],))
+            self._enqueue(db, "membership", r["slice_id"], now)
+        return rows[0]["position"], next((r["typed_weight_mg"] for r in rows if r["typed_weight_mg"] is not None), None)
+
+    def drop_repeated_scans(self, scan_of: Callable[[str], tuple[str, tuple] | None]) -> int:
+        """Keep one result per scan in every heart; returns how many were taken out.
+
+        Before 2026-12-22, importing a scan again after a pipeline update added a second copy to its heart,
+        which then mixed pipeline versions and had no heart numbers. `scan_of` gives a slice's image SHA-256
+        and a rank (the highest is kept), or None when its result is gone.
+        """
+        dropped = 0
+        with self._tx() as db:
+            groups: dict[tuple[str, str], list] = {}
+            for m in db.execute("SELECT * FROM heart_slices ORDER BY heart_key, position").fetchall():
+                if (scan := scan_of(m["slice_id"])) is not None:
+                    groups.setdefault((m["heart_key"], scan[0]), []).append((scan[1], m))
+            now = _now()
+            for (heart_key, _), found in groups.items():
+                if len(found) < 2:
+                    continue
+                keep = max(found, key=lambda f: f[0])[1]
+                rows = [m for _, m in found]
+                pos = rows[0]["position"]
+                _, weight = self._detach(db, [m for m in rows if m is not keep], now)
+                if keep["typed_weight_mg"] is not None:
+                    weight = keep["typed_weight_mg"]
+                db.execute(
+                    "UPDATE heart_slices SET position = ?, typed_weight_mg = ?, changed_at = ? WHERE slice_id = ?",
+                    (pos, weight, now, keep["slice_id"]),
+                )
+                self._enqueue(db, "membership", keep["slice_id"], now)
+                db.execute("UPDATE hearts SET updated_at = ? WHERE heart_key = ?", (now, heart_key))
+                dropped += len(rows) - 1
+        return dropped
 
     def _heart(self, db, row) -> dict:
         slices = db.execute(

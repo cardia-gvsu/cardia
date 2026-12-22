@@ -1,6 +1,7 @@
 """The engine's HTTP API (PLAN.md §6). Every route is under /api/v1; the contract is `openapi.json`."""
 
 import json
+import logging
 import os
 import re
 import tempfile
@@ -65,6 +66,7 @@ SliceId = Annotated[str, Path(pattern=r"^[0-9a-f]{24}$")]
 HeartKey = Annotated[str, Path(pattern=r"^[0-9a-f]{32}$")]
 NOT_FOUND = {404: {"model": ErrorResponse}}
 CSV = {200: {"content": {"text/csv": {}}, "description": 'CSV, UTF-8, decimal point "."'}}
+log = logging.getLogger("cardia.app")
 _META = TypeAdapter(list[UploadMeta])
 
 
@@ -76,13 +78,25 @@ def create_app(settings: Settings) -> FastAPI:
     manifest_sha256 = models.manifest_sha256 if models else None
     store = Store(settings.data_dir)
     library = Library(settings.data_dir / "library.sqlite3")
-    manager = JobManager(
-        settings,
-        store,
-        pipeline_version,
-        manifest_sha256,
-        on_done=lambda e: library.add_slice(e.slice_id, e.heart_id, e.typed_weight_mg),
-    )
+
+    def file_slice(e: Entry) -> str:
+        """File a finished slice into its heart, in place of an earlier result of the same scan."""
+
+        def same_scan(slice_id: str) -> bool:
+            r = store.read_result(slice_id)
+            return r is not None and r["image_sha256"] == e.image_sha256
+
+        return library.add_slice(e.slice_id, e.heart_id, e.typed_weight_mg, same_scan)
+
+    def scan_of(slice_id: str) -> tuple[str, tuple] | None:
+        """A stored slice's image and its rank among results of that image: this pipeline's first, then the newest."""
+        r = store.read_result(slice_id)
+        if r is None:
+            return None
+        current = (r["pipeline_version"], r["models_manifest_sha256"]) == (pipeline_version, manifest_sha256)
+        return r["image_sha256"], (current, r["analysed_at"])
+
+    manager = JobManager(settings, store, pipeline_version, manifest_sha256, on_done=file_slice)
     info = EngineInfo(
         api_version=API_VERSION,
         pipeline_version=pipeline_version,
@@ -149,6 +163,8 @@ def create_app(settings: Settings) -> FastAPI:
     async def lifespan(app: FastAPI):
         store.open()
         library.open()
+        if dropped := library.drop_repeated_scans(scan_of):
+            log.warning("took %d repeated scans out of their hearts (their results stay on disk)", dropped)
         manager.start()
         if not settings.public:  # a server must not read folders a visitor names
             watcher.start()
@@ -348,7 +364,10 @@ def create_app(settings: Settings) -> FastAPI:
     def _stored_settings() -> AppSettings:
         """The saved settings. A headline method saved before the three methods (API 0.8.0) meant another method
         under the same letter ("b" was the stain ratio, "c" the retired stain hue), so it falls back to the
-        default (Method A)."""
+        default (Method A). On the public site nothing is saved for everyone: each browser keeps its own
+        (web/src/lib/site.ts), and the engine always uses the defaults."""
+        if settings.public:
+            return AppSettings()
         saved = library.get_settings()
         stored = {k: v for k, v in saved.items() if k in AppSettings.model_fields}
         if saved.get(METHODS_MARK) != METHOD_LETTERS or stored.get("headline_method") not in METHOD_NAMES:
@@ -548,36 +567,44 @@ def create_app(settings: Settings) -> FastAPI:
     @api.post("/sync/sign-in", operation_id="syncSignIn", tags=["sync"], responses=CLOUD_ERRORS)
     def sync_sign_in(body: SyncSignIn) -> SyncStatus:
         """Sign in (or make an account) and start syncing; the first workspace is the personal one."""
+        _not_public(settings)
         return _cloud(lambda: sync.sign_in(body.email, body.password, body.create_account))
 
     @api.post("/sync/sign-out", operation_id="syncSignOut", tags=["sync"])
     def sync_sign_out() -> SyncStatus:
         """Stop syncing. The library here stays as it is."""
+        _not_public(settings)
         return SyncStatus.model_validate(sync.sign_out())
 
     @api.put("/sync/workspace", operation_id="syncChooseWorkspace", tags=["sync"], responses=CLOUD_ERRORS)
     def sync_choose_workspace(body: SyncWorkspaceChoice) -> SyncStatus:
         """Sync with another workspace you are a member of; this computer's library goes up to it."""
+        _not_public(settings)
         return _cloud(lambda: sync.choose_workspace(body.workspace_id))
 
     @api.post("/sync/workspaces", operation_id="syncCreateWorkspace", tags=["sync"], responses=CLOUD_ERRORS)
     def sync_create_workspace(body: SyncNewWorkspace) -> SyncStatus:
         """Make a lab workspace (you are its owner) and sync with it."""
+        _not_public(settings)
         return _cloud(lambda: sync.create_workspace(body.name))
 
     @api.post("/sync/now", operation_id="syncNow", tags=["sync"], responses=CLOUD_ERRORS)
     def sync_now() -> SyncStatus:
         """Sync now and wait for it. The outcome is in `state` and `error`."""
+        _not_public(settings)
         return _cloud(sync.sync_now)
 
     @api.get("/learn-progress", operation_id="getLearnProgress", tags=["sync"])
     def get_learn_progress() -> LearnProgressDoc:
         """The Learn section's progress as the engine last had it (from this app or the cloud)."""
+        if settings.public:  # one engine for every visitor: progress stays in each browser
+            return LearnProgressDoc(progress=None)
         return LearnProgressDoc.model_validate(sync.get_learn_progress() or {"progress": None})
 
     @api.put("/learn-progress", operation_id="putLearnProgress", tags=["sync"])
     def put_learn_progress(body: LearnProgressDoc) -> LearnProgressDoc:
         """Keep the Learn section's progress (already merged by the app); it syncs when signed in."""
+        _not_public(settings)
         return LearnProgressDoc.model_validate(sync.put_learn_progress(body.progress or {}))
 
     # settings and the watch folder -------------------------------------------------------------
@@ -590,6 +617,7 @@ def create_app(settings: Settings) -> FastAPI:
     @api.put("/settings", operation_id="putSettings", tags=["settings"])
     def put_settings(new: AppSettings) -> AppSettings:
         """Replace the settings. Choosing a watch folder takes effect within seconds."""
+        _not_public(settings)
         library.set_settings({**new.model_dump(), METHODS_MARK: METHOD_LETTERS})
         return new
 

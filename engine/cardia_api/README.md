@@ -1,6 +1,6 @@
 # Cardia engine API
 
-The local server the web app talks to (PLAN.md §6, milestone 1). It analyses slices on this computer and never sends them anywhere. The contract is [`openapi.json`](openapi.json) (OpenAPI 3.1). This page is the short version. Owner: Prince.
+The local server the web app talks to (PLAN.md §6, milestone 1). It analyses slices on the computer it runs on and sends them nowhere else unless cloud sync is on; with `--public` that computer is the server visitors upload to. The contract is [`openapi.json`](openapi.json) (OpenAPI 3.1). This page is the short version.
 
 ## Run it
 
@@ -44,7 +44,7 @@ The engine refuses requests whose `Origin` is not an allowed UI origin (403) and
 | Edit a heart | `PATCH /api/v1/hearts/{heart_key}` | Only the fields sent change: experiment details, tags, favourite, and `slices` (new order, typed weights; slices left out are taken out of the heart) |
 | Trash | `DELETE /api/v1/hearts/{heart_key}`, `POST …/restore` | Hearts stay in the trash 30 days (`purge_after`), then go for good. Slice results stay on disk |
 | Any slices | `POST /api/v1/hearts/summary` with `{"slices": [{"slice_id": …, "weight_mg"?: …}]}` | Heart numbers for slices you choose, e.g. a preview before saving |
-| Settings | `GET` / `PUT /api/v1/settings` | Headline method, theme, reduced motion, watch folder (the language fields stay `"en"`: the app is English only). Kept by the engine, so every browser sees the same |
+| Settings | `GET` / `PUT /api/v1/settings` | Headline method, theme, reduced motion, watch folder (the language fields stay `"en"`: the app is English only). Kept by the engine, so every browser sees the same. With `--public` it always answers the defaults and `PUT` is refused (`403`); each browser keeps its own |
 | Watch folder | `GET /api/v1/watch` | Set `watch_folder` (absolute path) and `watch_enabled` in the settings. New scans saved there are imported within seconds as `source: "watch_folder"` jobs; files already there when the folder is chosen are not |
 | All results | `GET /api/v1/slices` | Every stored slice result, newest first. Jobs are kept only until the engine stops; results and the library stay on disk |
 | Methods paragraph | `GET /api/v1/hearts/{heart_key}/methods` | One English paragraph per method, the headline method first, with the pipeline version, model versions and SHA-256s, and the cut-offs. Demo (`--mock`) results get a warning instead. `409` when the slices come from different pipeline versions |
@@ -55,7 +55,7 @@ The engine refuses requests whose `Origin` is not an allowed UI origin (403) and
 | Backup | `GET /api/v1/library/backup.zip` | The whole library in one ZIP: `library.sqlite3` (a consistent snapshot), every scan in `images/`, every slice folder in `slices/`, and `manifest.json` with the SHA-256 and size of each file. Never the engine's token |
 | Restore | `POST /api/v1/library/restore` (multipart, field `backup`) | Adds a backup's hearts; never overwrites. Hearts already here (by key) are skipped, as are slices already filed in another heart; images and slice folders are copied only when missing; settings stay. Every file is checked against the manifest first, and a damaged or foreign file is refused (`400`) before anything changes. Returns a `RestoreReport` |
 | Cloud sync | `GET /api/v1/sync`; `POST /sync/sign-in` `{email, password, create_account?}`, `POST /sync/sign-out`, `PUT /sync/workspace` `{workspace_id}`, `POST /sync/workspaces` `{name}`, `POST /sync/now` | `SyncStatus`: `state` (`not_configured`, `signed_out`, `syncing`, `synced`, `offline`, `error`), who is signed in, the workspace and the others, `read_only` for a viewer, `pending` changes, `last_sync_at`, `error`, devices. Off (`409` on sign-in) until the engine has `CARDIA_SUPABASE_URL` and `CARDIA_SUPABASE_ANON_KEY`, or runs with `--fake-cloud`. The engine syncs in the background every 30 s; `/sync/now` syncs and waits. See `cloud/README.md` |
-| Learn progress | `GET` / `PUT /api/v1/learn-progress` `{progress}` | The Learn section's progress, kept by the engine so cloud sync can carry it; the app merges its own copy in before sending |
+| Learn progress | `GET` / `PUT /api/v1/learn-progress` `{progress}` | The Learn section's progress, kept by the engine so cloud sync can carry it; the app merges its own copy in before sending. With `--public` it is always `null` and `PUT` is refused (`403`) |
 
 Downloads need the token too, so fetch them with the header and save the blob (`URL.createObjectURL` and a temporary `<a download>`). Each sends `Content-Disposition` with a file name. The PDF report is the web app's report page printed (PLAN.md §6).
 
@@ -115,7 +115,7 @@ Edit `schemas.py` / `app.py`, then run `uv run python -m cardia_api.openapi` to 
 | `store.py` | The data folder: images by SHA-256 and one folder per slice |
 | `library.py` | The library in SQLite (`<data dir>/library.sqlite3`): hearts, their slices, details, trash, settings |
 | `hearts.py` | Heart records and heart numbers from stored results |
-| `export/` | CSV tables, the ZIP bundle and the Methods paragraph (owner: Melove) |
+| `export/` | CSV tables, the ZIP bundle and the Methods paragraph |
 | `watch.py` | The watch folder |
 | `mock.py` | Fake analysis for `--mock` |
 
