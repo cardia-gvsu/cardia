@@ -1,6 +1,7 @@
 // Screen 11, Settings (PLAN.md §9): headline method, look, watch folder, backup and restore, and what the
 // engine runs.
-// Settings are kept by the engine, so every browser on this computer sees the same. The app is English
+// Settings are kept by the engine, so every browser on this computer sees the same; on the public site each
+// browser keeps its own (lib/site.ts). The app is English
 // only (PLAN.md D10), so there is no language choice.
 
 import { type MouseEvent, type ReactNode, useState } from 'react';
@@ -9,6 +10,7 @@ import { EngineError, saveFile } from '../api/client';
 import { ErrorNote } from '../components/ui';
 import { METHOD_KIND_LABEL, dateTime, plural, shortHash } from '../lib/format';
 import { useTitle } from '../lib/hooks';
+import { isPublicSite, onWhere } from '../lib/site';
 import { LOOKS, setLook, useLook } from '../lib/look';
 import { href } from '../lib/router';
 import { scrollPageTo } from '../lib/scroll';
@@ -228,6 +230,7 @@ export function SettingsScreen() {
   const { client, info, settings, saveSettings, disconnect } = useApp();
   const [error, setError] = useState<string>();
   const [saved, setSaved] = useState(false);
+  const shared = isPublicSite(); // one engine for every visitor: no folder of its own to watch
   useTitle('Settings');
 
   const set = async (change: Partial<AppSettings>) => {
@@ -246,7 +249,11 @@ export function SettingsScreen() {
       <div className="page-head">
         <div>
           <h1>Settings</h1>
-          <p className="subtitle">Saved by the engine on this computer, so every browser window sees the same.</p>
+          <p className="subtitle">
+            {shared
+              ? 'Kept in this browser, for you alone: other visitors don’t see your choices.'
+              : 'Saved by the engine on this computer, so every browser window sees the same.'}
+          </p>
         </div>
         {saved && (
           <span className="fine" role="status">
@@ -260,7 +267,7 @@ export function SettingsScreen() {
         <nav className="settings-nav" aria-label="Settings sections">
           <a href="#/settings" onClick={(e) => scrollTo(e, 'reports')}>Reports</a>
           <a href="#/settings" onClick={(e) => scrollTo(e, 'look')}>Look</a>
-          <a href="#/settings" onClick={(e) => scrollTo(e, 'watch')}>Watch folder</a>
+          {!shared && <a href="#/settings" onClick={(e) => scrollTo(e, 'watch')}>Watch folder</a>}
           <a href="#/settings" onClick={(e) => scrollTo(e, 'backup')}>Backup</a>
           <a href="#/settings" onClick={(e) => scrollTo(e, 'engine')}>Engine</a>
         </nav>
@@ -269,7 +276,7 @@ export function SettingsScreen() {
           <Section
             id="reports"
             title="Headline method"
-            intro="All three methods run on every slice and reports always show them: Methods A and B, the two machine-learning methods, side by side, and Method C, a colour rule with no machine learning, apart. The headline method is the one reports lead with. Method A is the default."
+            intro={`All three methods run on every slice and reports always show them: Methods A and B, the two machine-learning methods, side by side, and Method C, a colour rule with no machine learning, apart. The headline method is the one reports lead with. Method A is the default.${shared ? ' The Methods paragraph and exported files always lead with Method A here.' : ''}`}
           >
             <div className="choices" role="radiogroup" aria-label="Headline method">
               {info.methods.map((m) => (
@@ -330,11 +337,11 @@ export function SettingsScreen() {
             </label>
           </Section>
 
-          <WatchFolder />
+          {!shared && <WatchFolder />}
 
           <Backup />
 
-          <Section id="engine" title="Engine" intro="The engine analyses scans on this computer. Every report names these versions and files.">
+          <Section id="engine" title="Engine" intro={`The engine analyses scans ${onWhere()}. Every report names these versions and files.`}>
             {info.mock && (
               <p className="note warn">
                 The engine is running with <code>--mock</code>: every number is made up, for trying the app without model

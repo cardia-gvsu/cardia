@@ -43,7 +43,9 @@ class Settings:
     max_upload_bytes: int = 200 * 2**20
     # Deployed on a server behind a reverse proxy (deploy/): the engine still listens on 127.0.0.1 only, the proxy
     # faces the internet. No per-launch token, any Host the proxy forwards, and the UI is the same origin.
-    # One shared library for every visitor; the watch folder, backup and restore are switched off.
+    # One shared library for every visitor; the watch folder, backup, restore, cloud sync and every setting
+    # kept in the engine (the app's settings, Learn progress) are switched off, so no visitor changes them
+    # for the others.
     public: bool = False
     web_dir: Path | None = None  # the built web app (web/dist), served at / when set
     models_dir: Path = MODELS_DIR

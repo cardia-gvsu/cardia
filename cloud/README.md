@@ -2,7 +2,7 @@
 
 The cloud side of sync (PLAN.md §5): a Supabase project (Postgres, Auth and Storage) that each computer's
 engine syncs its library with. Offline first: every computer's own library is the source of truth, and
-the app works fully with sync off, signed out or offline. Owner: Prince.
+the app works fully with sync off, signed out or offline.
 
 ## What is here
 

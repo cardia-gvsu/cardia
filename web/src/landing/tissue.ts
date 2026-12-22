@@ -1,12 +1,13 @@
 // Materials for the landing heart. Physically based (wet gloss on the surface, velvet on cut faces),
 // with the colour worked out per pixel from where the pixel is in the heart:
 //
-// - the infarct: the LAD's territory (the front wall and front septum, wrapping the apex), through the
-//   whole wall in its middle and only the inner wall at its sides, spared near the base, with a
-//   mottled border where some cells survived (as in the study's scans);
+// - the infarct, with a mottled border where some cells survived (as in the study's scans). On the
+//   landing page (uGlobal 1) the whole heart lost its flow, so patches of it lie anywhere round the
+//   wall; in Learn (uGlobal 0) it is the LAD's territory: the front wall and front septum, wrapping the
+//   apex, through the whole wall in its middle, only the inner wall at its sides, spared near the base;
 // - the stain: fresh cut muscle is a dull maroon either way; TTC turns living muscle rose-red, dead
-//   muscle stays ivory, and formalin fixes and sharpens the colours;
-// - the occlusion: the starved territory turns dusky and moves less;
+//   muscle stays ivory, and the colours settle;
+// - the ischemia: the starved muscle turns dusky and moves less;
 // - trimming: parts dissolve with a glowing edge.
 //
 // Colours are sampled from the study's scans (data/infarct/210/210IS109mg.tif and others).
@@ -22,15 +23,18 @@ export const SHARED = {
   uFix: { value: 0 },
   uFrost: { value: 0 },
   uFlow: { value: 1 },
-  uBlock: { value: 0 },
   /** How far the infarct has spread: 1 the full infarct, 0 a healthy heart. */
   uReach: { value: 1 },
+  /** What was starved: 1 the whole heart (the landing page), 0 the LAD's territory (Learn). */
+  uGlobal: { value: 1 },
 };
 export type Shared = typeof SHARED;
 
 /** A fresh set of the story's uniforms, for a scene that isn't the landing page (Learn's heart). */
 export function ownUniforms(): Shared {
-  return Object.fromEntries(Object.entries(SHARED).map(([k, v]) => [k, { value: v.value }])) as Shared;
+  const own = Object.fromEntries(Object.entries(SHARED).map(([k, v]) => [k, { value: v.value }])) as Shared;
+  own.uGlobal.value = 0;
+  return own;
 }
 
 const c = (hex: string) => new THREE.Color(hex);
@@ -84,9 +88,10 @@ float lnDead(vec3 p) {
   float ro = lnLvOuter(t, a), ri = lnLvInner(t, a);
   if (r > ro + 0.02) return 0.0; // the right ventricle, fed by the right coronary: spared
   float d = clamp((r - ri) / max(ro - ri, 0.001), 0.0, 1.0); // 0 at the cavity, 1 at the surface
-  float across = lnAcross(t, a, p, 0.4);
+  // With the whole heart starved, broad patches round the wall take the place of one artery's territory.
+  float across = mix(lnAcross(t, a, p, 0.4), clamp(2.6 - 4.2 * lnFbm(p * 1.9 + 8.0), 0.0, 1.3), uGlobal);
   float k = clamp(1.0 - across * across, 0.0, 1.0);
-  float reach = (0.28 + 0.78 * pow(k, 0.55)) * (1.0 - smoothstep(0.58, 0.86, t)) * smoothstep(1.08, 0.86, across);
+  float reach = (0.28 + 0.78 * pow(k, 0.55)) * (1.0 - smoothstep(0.58, 0.86, t) * (1.0 - uGlobal)) * smoothstep(1.08, 0.86, across);
   reach = (reach + (lnFbm(p * 11.0 + 5.0) - 0.5) * 0.34) * uReach;
   float e = reach - d;
   float dead = smoothstep(-0.025, 0.025, e);
@@ -95,8 +100,9 @@ float lnDead(vec3 p) {
   float isl = smoothstep(0.56, 0.72, lnFbm(p * 17.0 + 1.7)) * near;
   return mix(dead, 1.0 - dead, isl * 0.8) * smoothstep(0.0, 0.08, uReach);
 }
-/** The starved territory as seen on the surface while the artery is tied. */
+/** The starved muscle as seen on the surface: the LAD's territory, or all of it. */
 float lnTerritory(vec3 p) {
+  if (uGlobal > 0.5) return 1.0;
   float t = clamp(p.y / LN_H, 0.0, 1.0);
   float a = atan(p.z, p.x);
   float across = lnAcross(t, a, p, 0.25);
@@ -105,7 +111,7 @@ float lnTerritory(vec3 p) {
 `;
 
 const UNIFORMS_GLSL = /* glsl */ `
-uniform float uTime, uBeatV, uBeatA, uIsch, uStain, uFix, uFrost, uDissolve, uPulseAmt, uReach;
+uniform float uTime, uBeatV, uBeatA, uIsch, uStain, uFix, uFrost, uDissolve, uPulseAmt, uReach, uGlobal;
 uniform vec3 uPulseCentre;
 `;
 
@@ -206,10 +212,10 @@ float tGloss = 1.0;
     bloom = smoothstep(n - 0.16, n + 0.05, uStain * 1.25 - 0.1);
     col = mix(fresh, stained, bloom);
   }
-  // Formalin: firmer colours, a little lighter.
+  // Fixed: firmer colours, a little lighter.
   col = mix(col, clamp(col * 1.06 + vec3(0.012), 0.0, 1.0), uFix);
 
-  // Occlusion: the starved surface turns dusky.
+  // Ischemia: the starved surface turns dusky.
   float isch = 0.0;
   if (uIsch > 0.0) {
     // Starved muscle: dusky, bluish and dull, mottled where the last blood pools.
@@ -319,8 +325,8 @@ totalEmissiveRadiance += tEmit;`,
   return m;
 }
 
-/** A coronary artery: blood pulses run down it; past a tie (uBlock at uBlockU) they stop. */
-export function vesselMaterial(dissolve: THREE.IUniform, { blockAt = -1, pulses = 3, speed = 0.85 } = {}) {
+/** A coronary artery: blood pulses run down it, and it goes dark when the flow stops (uFlow 0). */
+export function vesselMaterial(dissolve: THREE.IUniform, { pulses = 3, speed = 0.85 } = {}) {
   const m = new THREE.MeshPhysicalMaterial({
     color: '#6e1420',
     roughness: 0.35,
@@ -331,7 +337,6 @@ export function vesselMaterial(dissolve: THREE.IUniform, { blockAt = -1, pulses 
   m.onBeforeCompile = (shader) => {
     shared(shader.uniforms, {
       uDissolve: dissolve,
-      uBlockU: { value: blockAt },
       uPulses: { value: pulses },
       uSpeed: { value: speed },
       uGlow: { value: new THREE.Color('#ff4d5e') },
@@ -358,7 +363,7 @@ vec3 transformed = position + normal * (0.006 * uBeatV);`,
 varying vec3 vLocal;
 varying float vAlong;
 ${UNIFORMS_GLSL}
-uniform float uFlow, uBlock, uBlockU, uPulses, uSpeed;
+uniform float uFlow, uPulses, uSpeed;
 uniform vec3 uGlow, uEdge;
 ${NOISE}`,
       )
@@ -367,12 +372,10 @@ ${NOISE}`,
         `vec4 diffuseColor = vec4( diffuse, opacity );
 vec3 tEmit = vec3(0.0);
 {
-  float open = uBlockU < 0.0 ? 1.0 : 1.0 - uBlock * smoothstep(uBlockU - 0.004, uBlockU + 0.004, vAlong);
   float s = fract(vAlong * uPulses - uTime * uSpeed);
   float pulse = smoothstep(0.0, 0.04, s) * (1.0 - smoothstep(0.04, 0.32, s));
-  tEmit += uGlow * pulse * open * uFlow * 0.8;
-  // Blood stops past the tie: the artery goes dark.
-  diffuseColor.rgb *= mix(0.45, 1.0, open);
+  tEmit += uGlow * pulse * uFlow * 0.8;
+  diffuseColor.rgb *= mix(0.45, 1.0, smoothstep(0.0, 0.5, uFlow));
   if (uDissolve > 0.0) {
     float dn = lnFbm(vLocal * 3.2 + 7.0) - (uDissolve * 1.15 - 0.08);
     if (dn < 0.0) discard;
@@ -597,9 +600,9 @@ vHeart = hp;
   float tt = clamp(hp.y / LN_H, 0.0, 1.2);
   float vent = 1.0 - smoothstep(0.86, 0.98, tt);
 #ifdef SKIN_PARTS
-  float hypo = uIsch * smoothstep(0.4, 0.6, vLadT);
+  float hypo = uIsch * max(uGlobal, smoothstep(0.4, 0.6, vLadT));
 #else
-  float hypo = uIsch * lnFront(hp);
+  float hypo = uIsch * max(uGlobal, lnFront(hp));
 #endif
   float sq = uBeatV * (1.0 - 0.9 * hypo) * vent;
   hp.xz *= 1.0 - 0.055 * sq * (0.55 + 0.45 * tt) - 0.04 * uBeatA * (1.0 - vent);
@@ -652,9 +655,9 @@ float lnFront(vec3 p) {
   // roughened a little; otherwise the front of the left ventricle and the apex, roughly.
   if (uIsch > 0.0) {
 #ifdef SKIN_PARTS
-    float front = smoothstep(0.42, 0.58, vLadT + (lnFbm(p * 4.0) - 0.5) * 0.4);
+    float front = max(uGlobal, smoothstep(0.42, 0.58, vLadT + (lnFbm(p * 4.0) - 0.5) * 0.4));
 #else
-    float front = lnFront(p);
+    float front = max(uGlobal, lnFront(p));
 #endif
     float isch = uIsch * front;
     diffuseColor.rgb = mix(diffuseColor.rgb, uIschCol * (0.7 + 0.6 * lnFbm(p * 10.0 + 3.0)), isch * 0.75);

@@ -3,6 +3,7 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { UploadMeta } from '../api/client';
+import { PUBLIC_UPLOAD_NOTICE, isPublicSite } from '../lib/site';
 import { EngineError } from '../api/client';
 import { ErrorNote } from '../components/ui';
 import { filesFromDrop, filesFromInput } from '../lib/dropped';
@@ -213,9 +214,14 @@ export function ImportScreen() {
             ← Library
           </a>
           <h1>New analysis</h1>
-          <p className="subtitle">Scans are analysed on this computer by all three methods. Nothing is uploaded anywhere else.</p>
+          <p className="subtitle">
+            {isPublicSite()
+              ? 'Scans are uploaded to the Cardia server and analysed there by all three methods.'
+              : 'Scans are analysed on this computer by all three methods. Nothing is uploaded anywhere else.'}
+          </p>
         </div>
       </div>
+      {isPublicSite() && <p className="note warn">{PUBLIC_UPLOAD_NOTICE}</p>}
 
       <div
         className={`dropzone ${over ? 'over' : ''} ${files.length > 0 ? 'compact' : ''}`}
@@ -401,26 +407,28 @@ export function ImportScreen() {
         </div>
       )}
 
-      <section className="card row between" aria-label="Watch folder">
-        <div className="stack tight">
-          <h2>Watch folder</h2>
-          {watch.data?.state === 'watching' ? (
-            <p className="muted">
-              Watching <code>{watch.data.folder}</code>. New scans saved there are imported automatically
-              {watch.data.files_imported > 0 && ` (${plural(watch.data.files_imported, 'file')} so far)`}.
-            </p>
-          ) : watch.data?.state === 'folder_missing' ? (
-            <p className="muted">
-              The watch folder <code>{watch.data.folder}</code> can't be found. Check it in Settings.
-            </p>
-          ) : (
-            <p className="muted">Point Cardia at the folder your scanner saves to, and new scans are imported as they arrive.</p>
-          )}
-        </div>
-        <a className="button" href={`${href({ name: 'settings' })}`}>
-          {watch.data?.state === 'off' || !watch.data ? 'Set a watch folder' : 'Watch folder settings'}
-        </a>
-      </section>
+      {!isPublicSite() && (
+        <section className="card row between" aria-label="Watch folder">
+          <div className="stack tight">
+            <h2>Watch folder</h2>
+            {watch.data?.state === 'watching' ? (
+              <p className="muted">
+                Watching <code>{watch.data.folder}</code>. New scans saved there are imported automatically
+                {watch.data.files_imported > 0 && ` (${plural(watch.data.files_imported, 'file')} so far)`}.
+              </p>
+            ) : watch.data?.state === 'folder_missing' ? (
+              <p className="muted">
+                The watch folder <code>{watch.data.folder}</code> can't be found. Check it in Settings.
+              </p>
+            ) : (
+              <p className="muted">Point Cardia at the folder your scanner saves to, and new scans are imported as they arrive.</p>
+            )}
+          </div>
+          <a className="button" href={`${href({ name: 'settings' })}`}>
+            {watch.data?.state === 'off' || !watch.data ? 'Set a watch folder' : 'Watch folder settings'}
+          </a>
+        </section>
+      )}
     </div>
   );
 }

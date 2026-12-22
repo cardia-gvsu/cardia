@@ -8,6 +8,7 @@ import { Empty, ErrorNote, Progress } from '../components/ui';
 import { DASH, METHOD_SHORT, type MethodKey, date, mg, methodOrder, pct, plural, range } from '../lib/format';
 import { heartMethod } from '../lib/report';
 import { useDebounced, useTitle } from '../lib/hooks';
+import { onWhere } from '../lib/site';
 import { href, navigate } from '../lib/router';
 import { startTour } from '../lib/tour';
 import { useApp, useResource } from '../state';
@@ -227,10 +228,10 @@ export function LibraryScreen() {
           <h1>{trash ? 'Trash' : 'Library'}</h1>
           <p className="subtitle">
             {trash
-              ? 'Hearts in the trash are removed for good 30 days after they were moved here. Their slice results stay on this computer.'
+              ? `Hearts in the trash are removed for good 30 days after they were moved here. Their scans and slice results stay ${onWhere()}.`
               : all.data
-                ? `${plural(all.data.length, 'heart')} analysed on this computer.`
-                : 'Every heart analysed on this computer.'}
+                ? `${plural(all.data.length, 'heart')} analysed ${onWhere()}.`
+                : `Every heart analysed ${onWhere()}.`}
           </p>
         </div>
         <div className="row">
@@ -327,7 +328,7 @@ export function LibraryScreen() {
         ) : (
           <Empty title="No hearts yet">
             <p>
-              Drop the scanned slices of a heart into Cardia. Each slice is analysed on this computer by all three methods,
+              Drop the scanned slices of a heart into Cardia. Each slice is analysed {onWhere()} by all three methods,
               and the slices are filed into their heart by the heart ID in their file names.
             </p>
             <div className="row center">

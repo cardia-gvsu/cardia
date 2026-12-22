@@ -122,9 +122,9 @@ Method C's [range](term:range) runs from the same rule at 40% of the stain to th
 
 The three methods draw the line between dead and alive in different places. Method A learned it from the colour groups K-Means found, Method B from the groups DBSCAN found; Method C puts it at half the stain of living muscle. On the same heart they can differ by tens of [percentage points](term:percentage-points), most where there is a lot of pale pink tissue.
 
-Nobody knows yet which is closer to the truth: that needs careful tracings by experts, which the team has asked for. Until then Cardia shows **all three**: Methods A and B side by side, Method C apart, leading with the one chosen in Settings (Method A unless you change it), and shows Method C's range.
+Nobody knows yet which is closer to the truth: that needs careful tracings by experts, which the team has asked for. Until then Cardia shows **all three**: Methods A and B side by side, Method C apart, leading with the one chosen in Settings (Method A unless you change it), and shows Method C's range. When the highest and the lowest of the three are 30 points or more apart on a slice, Cardia warns you: at least one of them is badly wrong there, so check that slice by eye.
 
-> Known limits. Methods A and B read the control hearts higher than Method C and the references do, and shadows on the slice can change their answers, so Cardia warns about shadows. DBSCAN's settings were chosen to match a simple grey-level reference, so Method B leans towards that reference's view. Method C counts pale tissue that is not muscle (valves, fat) as dead, so it reads control hearts a few points high.
+> Known limits. Methods A and B read the control hearts higher than Method C and the references do, and shadows on the slice can change their answers, so scan slices flat and evenly lit. DBSCAN's settings were chosen to match a simple grey-level reference, so Method B leans towards that reference's view. Method C counts pale tissue that is not muscle (valves, fat) as dead, so it reads control hearts a few points high.
 
 :::quiz{type="multiple-choice" id="m10-two"}
 Why does Cardia show three results for every heart?
@@ -158,4 +158,4 @@ Put Cardia's steps in order.
 
 ## What Cardia is, and isn't
 
-Cardia is a research tool for measuring infarcts in TTC-stained guinea pig hearts. It does not diagnose anyone. Its numbers are only as good as the references it was checked against, and those were people's measurements, not ground truth. Every report records the exact versions and model files used, so a result can always be reproduced.
+Cardia is a research tool for measuring infarcts in TTC-stained guinea pig hearts. It does not diagnose anyone. Its numbers are only as good as the references it was checked against, and those were made with a fixed brightness cut-off on the scans, not traced by experts, so they are not ground truth. Every report records the exact versions and model files used, so a result can always be reproduced.

@@ -2,12 +2,14 @@
 // second chapter reaches the top of the window, and so on. Everything the 3D scene does is a pure
 // function of u (stateAt), so scrolling back plays it backwards and a test can check any moment.
 //
-// The procedure follows the usual ischaemia–reperfusion protocol and TTC staining by slice incubation
-// (content/en/08-how-ttc-staining-works.md; Lindsey et al. 2018; Bøtker et al. 2018): the LAD is tied
-// off, then released; hours later the heart is removed, rinsed, trimmed and chilled; it is cut across
-// into slices from the apex to the base; the slices are bathed in 1% TTC at 37 °C, then fixed in
-// formalin, weighed and scanned. Labs that perfuse TTC through the coronaries instead see the same
-// colours.
+// The procedure is the one the study's hearts went through (Riess et al. 2009, J Pharmacol Toxicol
+// Methods 60(3):275–280, sections 2.2 to 2.4): isolated guinea pig hearts beat on a perfusion apparatus;
+// all flow is stopped for 30 minutes and restored for 120; the heart is taken off, the atria are
+// discarded, and the ventricles are cut into 3 mm slices, stained for 5 minutes in 1% TTC at 38 °C,
+// weighed and scanned. That study cut 6 or 7 slices a heart; the hearts Cardia was given have 3 or 4,
+// so the scene cuts 4. No artery is tied and nothing is chilled or fixed.
+
+import { onWhere } from '../lib/site';
 
 export interface Chapter {
   id: string;
@@ -26,34 +28,34 @@ export const CHAPTERS: Chapter[] = [
     body: ['Of every minute it went without blood. Cardia reads it, slice by slice, and shows you how.'],
   },
   {
-    id: 'occlusion',
-    eyebrow: '01 · Occlusion',
-    title: 'An artery is tied off',
+    id: 'ischemia',
+    eyebrow: '01 · Ischemia',
+    title: 'The flow stops',
     body: [
-      'In the lab, a fine suture closes the left anterior descending artery, the LAD, for a set time: often about half an hour.',
-      'Downstream, the front wall of the left ventricle gets no oxygen. It turns dusky and stops squeezing.',
+      'In the lab, a guinea pig heart is kept beating outside the body, fed through its own arteries. Then all of its flow is stopped for 30 minutes.',
+      'No artery is tied: the whole heart goes without oxygen at once. It turns dusky and stops squeezing.',
     ],
     facts: [
-      { label: 'Artery', value: 'LAD' },
-      { label: 'Territory', value: 'Front wall, septum, apex' },
+      { label: 'Flow', value: 'None, to the whole heart' },
+      { label: 'For', value: '30 min' },
     ],
   },
   {
     id: 'reperfusion',
     eyebrow: '02 · Reperfusion',
-    title: 'Blood returns. The damage stays.',
+    title: 'Flow returns. The damage stays.',
     body: [
-      'The suture is released and blood flows again. Hours later the heart looks whole and beats.',
+      'The flow is restored for two hours, and the heart beats again.',
       'But some of that muscle has died, and dead muscle looks almost exactly like living muscle.',
     ],
   },
   {
-    id: 'excision',
-    eyebrow: '03 · Excision',
-    title: 'Removed, trimmed, chilled',
+    id: 'trimming',
+    eyebrow: '03 · Trimming',
+    title: 'Taken off, weighed, trimmed',
     body: [
-      'The heart is removed and rinsed. The atria and the great vessels are trimmed away, leaving the ventricles.',
-      'It is chilled until it is firm enough to cut cleanly.',
+      'The heart is taken off the apparatus and weighed. The atria are trimmed away, leaving the ventricles.',
+      'It is cut fresh, right away.',
     ],
   },
   {
@@ -61,12 +63,12 @@ export const CHAPTERS: Chapter[] = [
     eyebrow: '04 · Slicing',
     title: 'Cut across, apex to base',
     body: [
-      'Blades in a slicer matrix cut it into slices 1 to 2 mm thick, across the long axis.',
+      'Blades in a slicer matrix cut it into slices 3 mm thick, across the long axis.',
       'Each slice shows the left ventricle as a thick ring, with the right ventricle as a thin crescent beside it.',
     ],
     facts: [
-      { label: 'Slices', value: '6' },
-      { label: 'Thickness', value: '1–2 mm' },
+      { label: 'Slices', value: '3 or 4 per heart here' },
+      { label: 'Thickness', value: '3 mm' },
     ],
   },
   {
@@ -74,12 +76,12 @@ export const CHAPTERS: Chapter[] = [
     eyebrow: '05 · Staining',
     title: 'A stain only the living can use',
     body: [
-      'The slices bathe in colourless 1% TTC at 37 °C. Enzymes in living cells turn it into formazan, a brick-red dye that stays inside them.',
-      'Dead cells have lost those enzymes, so they stay pale. Formalin then fixes the colours.',
+      'The slices bathe in colourless 1% TTC at 38 °C. Enzymes in living cells turn it into formazan, a brick-red dye that stays inside them.',
+      'Dead cells have lost those enzymes, so they stay pale. Each slice is then weighed and scanned.',
     ],
     facts: [
       { label: 'TTC', value: '1% in buffer' },
-      { label: 'Bath', value: '37 °C · 15 min' },
+      { label: 'Bath', value: '38 °C · 5 min' },
     ],
   },
   {
@@ -87,7 +89,7 @@ export const CHAPTERS: Chapter[] = [
     eyebrow: '06 · Reading',
     title: 'Red is alive. Pale is dead.',
     body: [
-      'The infarct follows the blocked artery’s territory: through the whole wall at its heart, only the inner layer at its edges.',
+      'The whole heart was starved, so the damage keeps to no single artery’s patch: pale areas can turn up anywhere in the wall.',
       'The infarct percentage is the pale area over all the muscle, slice by slice, each slice counted by its weight.',
     ],
   },
@@ -105,7 +107,7 @@ export const CHAPTERS: Chapter[] = [
     eyebrow: '08 · Cardia',
     title: 'Then Cardia reads it',
     body: [
-      'A real slice from the study set. Cardia finds the tissue, removes holes, and judges every pixel, in about three seconds, on your own computer.',
+      'A real slice from the study set. Cardia finds the tissue, removes holes, and judges every pixel, in a few seconds, ' + onWhere() + '.',
       'Three methods side by side, because no single rule is ground truth yet.',
     ],
   },
@@ -133,19 +135,17 @@ export function hump(u: number, a: number, b: number, c: number, d: number): num
 export interface SceneState {
   /** How strongly the heart beats (0 once it is removed). */
   life: number;
-  /** 0 → 1: the spin settles to show the LAD. */
+  /** 0 → 1: the spin settles to show the front. */
   settle: number;
-  ligature: number;
-  tighten: number;
-  block: number;
+  /** How starved the muscle is while the flow is stopped. */
   ischaemia: number;
+  /** Flow in the coronary arteries: 1 perfused, 0 stopped. */
   flow: number;
   /** The atria and great vessels dissolving; the coronaries go a little earlier. */
   trim: number;
   coronaryTrim: number;
   /** 0 → 1: the heart lies down, apex to the left. */
   lie: number;
-  frost: number;
   /** The blades: 0 above, 1 through the heart; `bladeShow` fades them. */
   blades: number;
   bladeShow: number;
@@ -171,18 +171,16 @@ export interface SceneState {
 }
 
 export function stateAt(u: number): SceneState {
+  const starved = hump(u, 1.4, 1.85, 2.12, 2.6);
   return {
-    life: 1 - seg(u, 2.95, 3.25),
+    // It stops squeezing while it is starved, and for good once it is taken off.
+    life: (1 - 0.95 * starved) * (1 - seg(u, 2.95, 3.25)),
     settle: seg(u, 0.55, 1.15),
-    ligature: hump(u, 1.1, 1.3, 2.1, 2.35),
-    tighten: seg(u, 1.25, 1.42),
-    block: seg(u, 1.35, 1.45) * (1 - seg(u, 2.02, 2.2)),
-    ischaemia: seg(u, 1.4, 1.85) * (1 - seg(u, 2.12, 2.6)),
-    flow: 1 - seg(u, 3.0, 3.2),
+    ischaemia: starved,
+    flow: (1 - hump(u, 1.3, 1.42, 2.04, 2.2)) * (1 - seg(u, 3.0, 3.2)),
     trim: seg(u, 3.18, 3.62),
     coronaryTrim: seg(u, 3.08, 3.4),
     lie: seg(u, 3.35, 3.85),
-    frost: hump(u, 3.55, 3.95, 4.45, 4.75),
     blades: bladeDepth(u),
     bladeShow: hump(u, 3.95, 4.05, 4.42, 4.6),
     cut: seg(u, 4.16, 4.32),

@@ -3,7 +3,10 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { fakeClient, heart, renderInApp } from '../test/fakeApp';
 import { ImportScreen } from './ImportScreen';
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.unstubAllEnvs();
+});
 
 function pick(container: HTMLElement, files: File[]) {
   const input = container.querySelector('input[type=file][accept]') as HTMLInputElement;
@@ -11,6 +14,18 @@ function pick(container: HTMLElement, files: File[]) {
 }
 
 describe('ImportScreen', () => {
+  it('says where scans go: nowhere on your own computer, to a shared library on the public site', () => {
+    renderInApp(<ImportScreen />, fakeClient());
+    expect(screen.getByText(/Nothing is uploaded anywhere else/)).toBeTruthy();
+    expect(screen.getByRole('region', { name: 'Watch folder' })).toBeTruthy();
+    cleanup();
+    vi.stubEnv('VITE_CARDIA_PUBLIC', '1');
+    renderInApp(<ImportScreen />, fakeClient());
+    expect(screen.queryByText(/on this computer|Nothing is uploaded/)).toBeNull();
+    expect(screen.getByText(/uploaded to the Cardia server and join one library shared by every visitor/)).toBeTruthy();
+    expect(screen.queryByRole('region', { name: 'Watch folder' })).toBeNull();
+  });
+
   it('groups scans by heart, flags what it skips, and sends what the user typed', async () => {
     const createJob = vi.fn().mockResolvedValue({ job_id: 'job1' });
     const client = fakeClient({ createJob, listHearts: vi.fn().mockResolvedValue([heart('206')]) });

@@ -2,7 +2,7 @@
 // confidence and its reasons, the one-line summary, composition per method, and quality checks.
 
 import type { HeartSlice, HeartSummary, SliceResult } from '../api/types.gen';
-import { METHOD_SHORT, type MethodKey, methodOrder, pct, plural, range } from './format';
+import { METHODS, METHOD_SHORT, type MethodKey, methodOrder, pct, plural, range } from './format';
 
 export type Confidence = 'high' | 'medium' | 'low';
 
@@ -11,9 +11,35 @@ export interface Reason {
   text: string;
 }
 
-/** Why a slice's result is less certain (PLAN.md §1c). There is no "methods disagree" reason (§2g). */
-export function sliceReasons(r: Pick<SliceResult, 'qc_flags'>, weightMg: number | null): Reason[] {
+/**
+ * The gap between a slice's highest and lowest dead % at which Cardia warns, in percentage points (PLAN.md
+ * §2g). The methods differ a little on every slice, so this marks only the bad cases: 3 of the 30 study
+ * slices (119IS80, 129IS137 and 210IS67, 38 to 62 points apart); the next widest gap is 29.
+ */
+export const DISAGREE_PP = 30;
+
+/** How far apart the methods are on a slice, in percentage points; null with fewer than two values. */
+export function methodGap(values: (number | null | undefined)[]): number | null {
+  const known = values.filter((v): v is number => typeof v === 'number' && !Number.isNaN(v));
+  return known.length < 2 ? null : Math.max(...known) - Math.min(...known);
+}
+
+/** Whether the methods disagree badly on a slice of a heart. */
+export function disagrees(s: HeartSlice): boolean {
+  return (methodGap(METHODS.map((m) => slicePct(s, m))) ?? 0) >= DISAGREE_PP;
+}
+
+type Dead = { dead_pct: number | null } | null | undefined;
+
+/** Why a slice's result is less certain (PLAN.md §1c). */
+export function sliceReasons(
+  r: Pick<SliceResult, 'qc_flags'> & { method_a?: Dead; method_b?: Dead; method_c?: Dead },
+  weightMg: number | null,
+): Reason[] {
   const out: Reason[] = [];
+  const gap = methodGap([r.method_a?.dead_pct, r.method_b?.dead_pct, r.method_c?.dead_pct]);
+  if (gap !== null && gap >= DISAGREE_PP)
+    out.push({ key: 'methods_disagree', text: `The methods are ${gap.toFixed(0)} points apart on this slice: check it by eye before using any of its numbers` });
   if (r.qc_flags.includes('many_unsure'))
     out.push({ key: 'many_unsure', text: 'Method A is unsure about more than 15% of the tissue' });
   if (r.qc_flags.includes('uncertain_holes'))
@@ -159,15 +185,16 @@ export function heartQuality(slices: HeartSlice[], results: (SliceResult | undef
   const reasons: Reason[] = [];
   const missing = slices.filter((s) => s.weight_mg === null).length;
   if (missing) reasons.push({ key: 'weights_missing', text: `${plural(missing, 'slice')} without a weight: slices are weighted by tissue area` });
-  let flagged = 0;
   const count = (flag: string) => slices.filter((s) => s.qc_flags.includes(flag as HeartSlice['qc_flags'][number])).length;
+  const apart = slices.filter(disagrees).length;
+  if (apart) reasons.push({ key: 'methods_disagree', text: `${plural(apart, 'slice')} where the methods are ${DISAGREE_PP} points or more apart: check ${apart === 1 ? 'it' : 'them'} by eye` });
   const unsure = count('many_unsure');
   const notTiff = count('unvalidated_input');
   const holes = count('uncertain_holes');
   if (unsure) reasons.push({ key: 'many_unsure', text: `${plural(unsure, 'slice')} where Method A is unsure about more than 15% of the tissue` });
   if (notTiff) reasons.push({ key: 'unvalidated_input', text: `${plural(notTiff, 'slice')} not scanned as TIFF` });
   if (holes) reasons.push({ key: 'uncertain_holes', text: `${plural(holes, 'slice')} with possible holes kept as tissue` });
-  flagged = slices.filter((s) => s.qc_flags.some((f) => f !== 'holes_removed')).length;
+  const flagged = slices.filter((s) => disagrees(s) || s.qc_flags.some((f) => f !== 'holes_removed')).length;
 
   const pairs = slices
     .map((s, i) => ({ w: s.weight_mg, area: results[i]?.tissue.tissue_mm2 ?? results[i]?.tissue.tissue_px ?? null }))

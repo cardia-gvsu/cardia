@@ -1,28 +1,8 @@
 #!/usr/bin/env bash
-# Cardia pre-commit checks: committer is a team member, no pickled caches, no large files.
+# Cardia pre-commit checks: no pickled caches, no large files.
 set -euo pipefail
 
-# 1. Commit under your own team identity (see CONTRIBUTING.md, "Who we are").
-team=(
-  "Prince-Kunal <kunalprince615@gmail.com>"
-  "MeloveGupta <melovegupta0406@gmail.com>"
-)
-# Both the committer (you, at this machine) and the author (you, or the teammate you commit
-# for with --author) must be one of the two team identities.
-is_team() { local t; for t in "${team[@]}"; do [ "$1" = "$t" ] && return 0; done; return 1; }
-committer="$(git config user.name || true) <$(git config user.email || true)>"
-author="$(git var GIT_AUTHOR_IDENT | sed -E 's/ [0-9]+ [-+][0-9]{4}$//')"
-if ! is_team "$committer"; then
-  echo "pre-commit: your git identity is '$committer', which is not one of the two Cardia identities." >&2
-  echo "Fix it with: scripts/setup.sh <your-github-username>" >&2
-  exit 1
-fi
-if ! is_team "$author"; then
-  echo "pre-commit: the commit author '$author' is not one of the two Cardia identities." >&2
-  exit 1
-fi
-
-# 2. No pickled caches (*.pkl): they are big and loading one runs code. Study data, model files and the
+# 1. No pickled caches (*.pkl): they are big and loading one runs code. Study data, model files and the
 #    golden set may be committed (decided 2026-11-23); models are listed with their SHA-256 in
 #    engine/models/manifest.json.
 staged="$(git diff --cached --name-only --diff-filter=ACMR)"
@@ -33,7 +13,7 @@ if [ -n "$pickles" ]; then
   exit 1
 fi
 
-# 3. No file over 5 MB (models and large assets need a team decision first).
+# 2. No file over 5 MB (models and large assets need a team decision first).
 limit=$((5 * 1024 * 1024))
 big=""
 while IFS= read -r f; do
@@ -43,6 +23,6 @@ while IFS= read -r f; do
 done <<< "$staged"
 if [ -n "$big" ]; then
   echo "pre-commit: files over 5 MB:$big" >&2
-  echo "Large files need a team decision (see CONTRIBUTING.md, 'Models and large files')." >&2
+  echo "Large files need a team decision (see README.md, 'Keeping every machine consistent')." >&2
   exit 1
 fi

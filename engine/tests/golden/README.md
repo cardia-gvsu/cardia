@@ -1,6 +1,6 @@
 # Golden set
 
-The reference outputs the engine must reproduce (PLAN.md §7). Phase 0 generates them, and every engine change is tested against them. Owner: Melove, with Prince for Method B.
+The reference outputs the engine must reproduce (PLAN.md §7). Phase 0 generates them, and every engine change is tested against them.
 
 ## What it holds
 

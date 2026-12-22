@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { type Connection, parseLink } from '../api/connection';
 import { BrandMark } from '../components/BrandMark';
 import { VitalLine } from '../components/VitalLine';
+import { isPublicSite } from '../lib/site';
 
 /** Behind the card, a monitor: no pulse until the engine answers. */
 function Monitor({ state }: { state: 'flat' | 'beating' }) {
@@ -35,6 +36,32 @@ export function ConnectScreen({ status, reason, onConnect, onRetry }: Props) {
             Cardia
           </h1>
           <p>Connecting to the engine…</p>
+        </div>
+      </main>
+    );
+  }
+
+  // The public site's engine is on its server: there is nothing here for a visitor to start.
+  if (isPublicSite()) {
+    return (
+      <main className="connect">
+        <Monitor state="flat" />
+        <div className="connect-card">
+          <a className="back" href="#/">
+            ← Cardia home
+          </a>
+          <h1 className="brand">
+            <BrandMark size={40} />
+            Cardia
+          </h1>
+          <h2>The Cardia server isn&apos;t answering</h2>
+          <p>It may be restarting after an update. This page reconnects by itself.</p>
+          <button type="button" className="button" onClick={onRetry}>
+            Try again
+          </button>
+          <p className="fine">
+            Here to learn? <a href="#/learn">Open the Learn course</a>. It works without the server.
+          </p>
         </div>
       </main>
     );
