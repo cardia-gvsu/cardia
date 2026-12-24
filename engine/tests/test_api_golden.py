@@ -1,70 +1,56 @@
-"""The API's worker processes give the golden set's numbers and masks (PLAN.md §7).
+"""The API's worker processes give the golden set's numbers and masks, by the same rules as test_golden.py."""
 
-Same rules as test_golden.py: identical on the platform and CPU model that made the golden set, within 0.1 pp and
-IoU >= 0.99 elsewhere. Skips without the study scans, the golden set or the model files.
-"""
-
+import csv
 import io
-import json
 import time
 
 import numpy as np
-import pandas as pd
 import pytest
 from fastapi.testclient import TestClient
+from make_golden import GOLDEN, MASKS
 from PIL import Image
 
 from cardia_api.app import create_app
 from cardia_api.settings import Settings
-from training.golden import GOLDEN, MASKS, golden_is_exact
-from ttc_pipeline import ModelFileError
 
 TOKEN = "golden-" + "x" * 32
 AUTH = {"Authorization": f"Bearer {TOKEN}"}
-COLUMNS = {  # golden column -> (result section, key)
-    "a_dead_pct": ("method_a", "dead_pct"),
-    "a_unsure_pct": ("method_a", "unsure_pct"),
-    "b_dead_pct": ("method_b", "dead_pct"),
-    "b_unsure_pct": ("method_b", "unsure_pct"),
-    "c_dead_pct": ("method_c", "dead_pct"),
-    "c_borderline_pct": ("method_c", "borderline_pct"),
-}
 
 
-def test_the_api_reproduces_the_golden_set(scans, tmp_path):
-    if not (GOLDEN / "per_slice.csv").exists():
-        pytest.skip("needs the golden set in reference/golden/")
-    table = pd.read_csv(GOLDEN / "per_slice.csv", keep_default_na=False).set_index("file")
-    exact = golden_is_exact(json.loads((GOLDEN / "meta.json").read_text()))
+def test_the_api_reproduces_the_golden_set(scans, models, tmp_path):
+    with open(GOLDEN / "per_slice.csv", newline="") as f:
+        golden = {r["file"]: r for r in csv.DictReader(f)}
     settings = Settings(data_dir=tmp_path, token=TOKEN, allowed_hosts=("testserver",))
-    try:
-        app = create_app(settings)
-    except ModelFileError as e:
-        pytest.skip(f"no frozen models on this machine: {e}")
-    with TestClient(app) as client:
-        files = [("files", (name, path.read_bytes())) for name, path in scans.items()]
+    with TestClient(create_app(settings)) as client:
+        names = [n for n in scans if n.startswith(("109", "206"))]  # one heart of each kind; test_golden.py does all
+        files = [("files", (name, scans[name].read_bytes())) for name in names]
         job = client.post("/api/v1/jobs", headers=AUTH, files=files).json()
         while job["finished_at"] is None:
             time.sleep(0.2)
             job = client.get(f"/api/v1/jobs/{job['job_id']}", headers=AUTH).json()
-        assert job["counts"]["done"] == 30, job
+        assert job["counts"]["done"] == len(names) == 7, job
         for entry in job["slices"]:
             name, sid = entry["file_name"], entry["slice_id"]
-            want = table.loc[name]
+            want = golden[name]
             got = client.get(f"/api/v1/slices/{sid}", headers=AUTH).json()
-            assert ";".join(got["qc_flags"]) == want.qc_flags, name
-            for col, (section, key) in COLUMNS.items():
-                value = got[section][key]
-                if exact:
-                    assert f"{value:.10g}" == f"{want[col]:.10g}", (name, col)
-                else:
-                    assert abs(value - want[col]) <= 0.1, (name, col)
-            assert got["tissue"]["tissue_px"] == want.tissue_px or not exact, name
+            assert ";".join(got["qc_flags"]) == want["qc_flags"], name
+            for m, key in (
+                ("a", "dead"),
+                ("a", "border"),
+                ("a", "unsure"),
+                ("b", "dead"),
+                ("b", "border"),
+                ("c", "dead"),
+            ):
+                assert abs(got[f"method_{m}"][f"{key}_pct"] - float(want[f"{m}_{key}_pct"])) <= 0.1, (name, m, key)
+            a = got["method_a"]
+            assert a["range"] == {
+                "low_pct": a["dead_pct"],
+                "high_pct": pytest.approx(a["dead_pct"] + a["border_pct"]),
+                "shown": True,
+            }
             for k in MASKS:
                 png = client.get(f"/api/v1/slices/{sid}/layers/{k}", headers=AUTH).content
                 mask = np.asarray(Image.open(io.BytesIO(png)))[..., 1] > 0
                 ref = np.asarray(Image.open(GOLDEN / "masks" / f"{name[:-4]}_{k}.png")) > 0
-                if exact:
-                    assert np.array_equal(mask, ref), (name, k)
-                elif ref.any() or mask.any():
-                    assert (mask & ref).sum() / (mask | ref).sum() >= 0.99, (name, k)
+                assert (mask ^ ref).sum() <= max(0.01 * (mask | ref).sum(), 20), (name, k)

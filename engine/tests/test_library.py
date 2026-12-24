@@ -144,26 +144,23 @@ def test_settings(client):
         "watch_folder": None,
         "watch_enabled": False,
     }
-    new = s | {"headline_method": "c", "theme": "dark", "language": "hi"}
+    new = s | {"headline_method": "b", "theme": "dark", "language": "hi"}
     assert client.put("/api/v1/settings", headers=AUTH, json=new).json() == new
     assert client.get("/api/v1/settings", headers=AUTH).json() == new
-    for bad in ({"headline_method": "d"}, {"watch_folder": "relative/path"}, {"language": "Hindi"}, {"x": 1}):
+    for bad in ({"headline_method": "c"}, {"watch_folder": "relative/path"}, {"language": "Hindi"}, {"x": 1}):
         assert client.put("/api/v1/settings", headers=AUTH, json=new | bad).status_code == 422
     client.put("/api/v1/settings", headers=AUTH, json=s)
 
 
 @pytest.mark.parametrize("old", ["b", "c"])
-def test_a_headline_saved_before_the_three_methods_falls_back_to_a(client, data_dir, old):
-    """Before API 0.8.0 "b" was the stain ratio and (in 0.4.0) "c" the retired stain hue. A headline saved then
-    meant another method than the letter means now, so it falls back to the default, Method A (2026-11-25)."""
+def test_a_headline_saved_before_pipeline_2_falls_back_to_a(client, data_dir, old):
+    """A headline saved then meant another method than the letter means now, so it falls back to Method A."""
     from cardia_api.library import Library
 
     lib = Library(data_dir / "library.sqlite3")
     lib.open()
     before = lib.get_settings()
-    lib.set_settings(before | {"headline_method": old})
-    with lib._tx() as db:  # saved before API 0.8.0: no "methods" mark
-        db.execute("DELETE FROM settings WHERE key = 'methods'")
+    lib.set_settings(before | {"headline_method": old, "methods": "a=kmeans_rf b=dbscan_rf c=stain_ratio"})
     try:
         assert client.get("/api/v1/settings", headers=AUTH).json()["headline_method"] == "a"
         assert client.get("/api/v1/engine", headers=AUTH).status_code == 200

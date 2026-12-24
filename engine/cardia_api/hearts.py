@@ -4,7 +4,7 @@ from datetime import datetime, timedelta
 
 from ttc_pipeline import heart_numbers
 
-from .catalog import RANGE_SHOWN
+from .catalog import dead_range
 from .library import TRASH_DAYS
 from .schemas import Heart, HeartSummary
 from .store import Store
@@ -19,25 +19,11 @@ def _nan(x):
 
 
 def _row(r: dict, weight_mg: float | None) -> dict:
-    a = r["method_a"]
-    b = r["method_b"] or {"dead_pct": None, "unsure_pct": None, "range": {}}
-    c = r.get("method_c") or {"dead_pct": None, "borderline_pct": None, "range": {}}
-    return {
-        "weight_mg": weight_mg,
-        "tissue_px": r["tissue"]["tissue_px"],
-        "a_dead_pct": _nan(a["dead_pct"]),
-        "a_unsure_pct": _nan(a["unsure_pct"]),
-        "a_low_pct": _nan(a["range"]["low_pct"]),
-        "a_high_pct": _nan(a["range"]["high_pct"]),
-        "b_dead_pct": _nan(b["dead_pct"]),
-        "b_unsure_pct": _nan(b["unsure_pct"]),
-        "b_low_pct": _nan(b["range"].get("low_pct")),
-        "b_high_pct": _nan(b["range"].get("high_pct")),
-        "c_dead_pct": _nan(c["dead_pct"]),
-        "c_borderline_pct": _nan(c["borderline_pct"]),
-        "c_low_pct": _nan(c["range"].get("low_pct")),
-        "c_high_pct": _nan(c["range"].get("high_pct")),
-    }
+    row = {"weight_mg": weight_mg, "tissue_px": r["tissue"]["tissue_px"]}
+    for m in "abc":
+        x = r.get(f"method_{m}") or {}
+        row |= {f"{m}_{k}_pct": _nan(x.get(f"{k}_pct")) for k in ("dead", "border", "unsure")}
+    return row
 
 
 def summarise(results: list[dict], weights: list[float | None], heart_id: str | None = None) -> HeartSummary:
@@ -48,6 +34,17 @@ def summarise(results: list[dict], weights: list[float | None], heart_id: str | 
     has_b = all(r["method_b"] is not None for r in results)
     has_c = all(r.get("method_c") is not None for r in results)
     flags = list(hn.flags) + (["mixed_heart_ids"] if len({r["heart_id"] for r in results}) > 1 else [])
+    pct = hn.pct
+
+    def learned(m: str, dead_mg: float | None) -> dict:
+        return {
+            "dead_pct": pct[f"{m}_dead_pct"],
+            "dead_mg": dead_mg,
+            "border_pct": pct[f"{m}_border_pct"],
+            "unsure_pct": pct[f"{m}_unsure_pct"],
+            "range": dead_range(m, pct[f"{m}_dead_pct"], pct[f"{m}_border_pct"]),
+        }
+
     return HeartSummary(
         heart_id=heart_id or results[0]["heart_id"],
         slice_ids=[r["slice_id"] for r in results],
@@ -57,26 +54,9 @@ def summarise(results: list[dict], weights: list[float | None], heart_id: str | 
         pipeline_version=results[0]["pipeline_version"],
         models_manifest_sha256=results[0]["models_manifest_sha256"],
         mock=results[0]["mock"],
-        method_a={
-            "dead_pct": hn.pct["a_dead_pct"],
-            "dead_mg": hn.a_dead_mg,
-            "unsure_pct": hn.pct["a_unsure_pct"],
-            "range": {"low_pct": hn.pct["a_low_pct"], "high_pct": hn.pct["a_high_pct"], "shown": RANGE_SHOWN["a"]},
-        },
-        method_b={
-            "dead_pct": hn.pct["b_dead_pct"],
-            "dead_mg": hn.b_dead_mg,
-            "unsure_pct": hn.pct["b_unsure_pct"],
-            "range": {"low_pct": hn.pct["b_low_pct"], "high_pct": hn.pct["b_high_pct"], "shown": RANGE_SHOWN["b"]},
-        }
-        if has_b
-        else None,
-        method_c={
-            "dead_pct": hn.pct["c_dead_pct"],
-            "dead_mg": hn.c_dead_mg,
-            "borderline_pct": hn.pct["c_borderline_pct"],
-            "range": {"low_pct": hn.pct["c_low_pct"], "high_pct": hn.pct["c_high_pct"], "shown": RANGE_SHOWN["c"]},
-        }
+        method_a=learned("a", hn.a_dead_mg),
+        method_b=learned("b", hn.b_dead_mg) if has_b else None,
+        method_c={"dead_pct": pct["c_dead_pct"], "dead_mg": hn.c_dead_mg, "range": dead_range("c", None, None)}
         if has_c
         else None,
     )

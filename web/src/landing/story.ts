@@ -108,7 +108,7 @@ export const CHAPTERS: Chapter[] = [
     title: 'Then Cardia reads it',
     body: [
       'A real slice from the study set. Cardia finds the tissue, removes holes, and judges every pixel, in a few seconds, ' + onWhere() + '.',
-      'Three methods side by side, because no single rule is ground truth yet.',
+      'A neural network gives the number; two simpler methods beside it are the check.',
     ],
   },
   {

@@ -3,7 +3,7 @@
   "info": {
     "title": "Cardia engine",
     "summary": "Local analysis engine for the Cardia app. Listens on 127.0.0.1 only.",
-    "version": "0.8.0"
+    "version": "0.9.0"
   },
   "paths": {
     "/api/v1/health": {
@@ -2151,11 +2151,10 @@
             "type": "string",
             "enum": [
               "a",
-              "b",
-              "c"
+              "b"
             ],
             "title": "Headline Method",
-            "description": "The method reports lead with. Default Method A (K-Means + RF) since pipeline 0.6.0",
+            "description": "The method reports lead with. Default Method A, the U-Net",
             "default": "a"
           },
           "theme": {
@@ -2215,11 +2214,10 @@
             "type": "string",
             "enum": [
               "a",
-              "b",
-              "c"
+              "b"
             ],
             "title": "Headline Method",
-            "description": "The method reports lead with. Default Method A (K-Means + RF) since pipeline 0.6.0",
+            "description": "The method reports lead with. Default Method A, the U-Net",
             "default": "a"
           },
           "theme": {
@@ -2696,7 +2694,7 @@
         ],
         "title": "Heart"
       },
-      "HeartMethodA": {
+      "HeartLearned": {
         "properties": {
           "dead_pct": {
             "anyOf": [
@@ -2720,7 +2718,7 @@
             ],
             "title": "Dead Mg"
           },
-          "unsure_pct": {
+          "border_pct": {
             "anyOf": [
               {
                 "type": "number"
@@ -2729,44 +2727,7 @@
                 "type": "null"
               }
             ],
-            "title": "Unsure Pct"
-          },
-          "range": {
-            "$ref": "#/components/schemas/PctRange"
-          }
-        },
-        "type": "object",
-        "required": [
-          "dead_pct",
-          "dead_mg",
-          "unsure_pct",
-          "range"
-        ],
-        "title": "HeartMethodA"
-      },
-      "HeartMethodB": {
-        "properties": {
-          "dead_pct": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Dead Pct"
-          },
-          "dead_mg": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Dead Mg"
+            "title": "Border Pct"
           },
           "unsure_pct": {
             "anyOf": [
@@ -2787,12 +2748,13 @@
         "required": [
           "dead_pct",
           "dead_mg",
+          "border_pct",
           "unsure_pct",
           "range"
         ],
-        "title": "HeartMethodB"
+        "title": "HeartLearned"
       },
-      "HeartMethodC": {
+      "HeartRule": {
         "properties": {
           "dead_pct": {
             "anyOf": [
@@ -2825,7 +2787,8 @@
                 "type": "null"
               }
             ],
-            "title": "Borderline Pct"
+            "title": "Borderline Pct",
+            "description": "Only in results stored before pipeline 2.0.0"
           },
           "range": {
             "$ref": "#/components/schemas/PctRange"
@@ -2838,7 +2801,7 @@
           "borderline_pct",
           "range"
         ],
-        "title": "HeartMethodC"
+        "title": "HeartRule"
       },
       "HeartSlice": {
         "properties": {
@@ -3061,29 +3024,29 @@
             "title": "Mock"
           },
           "method_a": {
-            "$ref": "#/components/schemas/HeartMethodA"
+            "$ref": "#/components/schemas/HeartLearned"
           },
           "method_b": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/HeartMethodB"
+                "$ref": "#/components/schemas/HeartLearned"
               },
               {
                 "type": "null"
               }
             ],
-            "description": "Null when any slice was analysed before pipeline 0.6.0 (no DBSCAN + RF)"
+            "description": "Null when any slice was analysed before pipeline 0.6.0"
           },
           "method_c": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/HeartMethodC"
+                "$ref": "#/components/schemas/HeartRule"
               },
               {
                 "type": "null"
               }
             ],
-            "description": "Null when any slice was analysed before pipeline 0.5.0 (no stain ratio)"
+            "description": "Null when any slice was analysed before pipeline 0.5.0"
           }
         },
         "type": "object",
@@ -3538,15 +3501,19 @@
           "corrected",
           "tissue",
           "holes_removed",
-          "holes_uncertain",
-          "filled",
+          "non_muscle",
           "a_dead",
+          "a_border",
           "a_unsure",
           "a_probability",
           "b_dead",
+          "b_border",
           "b_unsure",
           "b_probability",
           "c_dead",
+          "c_paleness",
+          "holes_uncertain",
+          "filled",
           "c_borderline",
           "c_stain_missing"
         ],
@@ -3654,7 +3621,7 @@
         "title": "LearnProgressDoc",
         "description": "The Learn section's progress, kept by the engine so it can sync (the app merges before sending)."
       },
-      "MethodAResult": {
+      "LearnedResult": {
         "properties": {
           "dead_pct": {
             "anyOf": [
@@ -3666,7 +3633,7 @@
               }
             ],
             "title": "Dead Pct",
-            "description": "Dead share of the shared tissue: p >= 0.5"
+            "description": "Dead share of the muscle: living + dead + border"
           },
           "dead_px": {
             "type": "integer",
@@ -3684,7 +3651,7 @@
             "title": "Dead Mg",
             "description": "dead_pct x slice weight; null without a weight"
           },
-          "unsure_pct": {
+          "border_pct": {
             "anyOf": [
               {
                 "type": "number"
@@ -3693,58 +3660,31 @@
                 "type": "null"
               }
             ],
-            "title": "Unsure Pct",
-            "description": "0.35 < p < 0.65"
+            "title": "Border Pct",
+            "description": "Tissue between dead and living, reported beside dead_pct and never inside it"
           },
-          "many_unsure": {
-            "type": "boolean",
-            "title": "Many Unsure",
-            "description": "More than 15% of the tissue is unsure"
-          },
-          "range": {
-            "$ref": "#/components/schemas/PctRange"
-          }
-        },
-        "type": "object",
-        "required": [
-          "dead_pct",
-          "dead_px",
-          "dead_mg",
-          "unsure_pct",
-          "many_unsure",
-          "range"
-        ],
-        "title": "MethodAResult"
-      },
-      "MethodBResult": {
-        "properties": {
-          "dead_pct": {
+          "border_px": {
             "anyOf": [
               {
-                "type": "number"
+                "type": "integer"
               },
               {
                 "type": "null"
               }
             ],
-            "title": "Dead Pct",
-            "description": "Dead share of the shared tissue: p >= 0.5 (DBSCAN + RF forest)"
+            "title": "Border Px"
           },
-          "dead_px": {
-            "type": "integer",
-            "title": "Dead Px"
-          },
-          "dead_mg": {
+          "muscle_px": {
             "anyOf": [
               {
-                "type": "number"
+                "type": "integer"
               },
               {
                 "type": "null"
               }
             ],
-            "title": "Dead Mg",
-            "description": "dead_pct x slice weight; null without a weight"
+            "title": "Muscle Px",
+            "description": "The method's own muscle: what its percentages are of"
           },
           "unsure_pct": {
             "anyOf": [
@@ -3756,12 +3696,12 @@
               }
             ],
             "title": "Unsure Pct",
-            "description": "0.35 < p < 0.65"
+            "description": "Muscle whose most likely class has a probability under 0.6"
           },
           "many_unsure": {
             "type": "boolean",
             "title": "Many Unsure",
-            "description": "More than 15% of the tissue is unsure"
+            "description": "More than 15% of the muscle is unsure"
           },
           "range": {
             "$ref": "#/components/schemas/PctRange"
@@ -3772,71 +3712,15 @@
           "dead_pct",
           "dead_px",
           "dead_mg",
+          "border_pct",
+          "border_px",
+          "muscle_px",
           "unsure_pct",
           "many_unsure",
           "range"
         ],
-        "title": "MethodBResult"
-      },
-      "MethodCResult": {
-        "properties": {
-          "dead_pct": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Dead Pct",
-            "description": "Dead share of the shared tissue: less than half the red stain of living muscle, leaning cream"
-          },
-          "dead_px": {
-            "type": "integer",
-            "title": "Dead Px"
-          },
-          "dead_mg": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Dead Mg"
-          },
-          "borderline_pct": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Borderline Pct",
-            "description": "Between 40% and 60% of the living stain"
-          },
-          "borderline_px": {
-            "type": "integer",
-            "title": "Borderline Px"
-          },
-          "range": {
-            "$ref": "#/components/schemas/PctRange"
-          }
-        },
-        "type": "object",
-        "required": [
-          "dead_pct",
-          "dead_px",
-          "dead_mg",
-          "borderline_pct",
-          "borderline_px",
-          "range"
-        ],
-        "title": "MethodCResult"
+        "title": "LearnedResult",
+        "description": "Method A or B."
       },
       "MethodInfo": {
         "properties": {
@@ -3852,7 +3736,7 @@
           "name": {
             "type": "string",
             "title": "Name",
-            "description": "Label to show, e.g. \"Method A: K-Means + RF\""
+            "description": "Label to show, e.g. \"Method A: U-Net\""
           },
           "kind": {
             "type": "string",
@@ -3861,7 +3745,7 @@
               "colour_rule"
             ],
             "title": "Kind",
-            "description": "Methods A and B learn from the photos (compared side by side); Method C is a colour rule"
+            "description": "Methods A and B learned from AI-assisted tracings; Method C is a colour rule, shown as the score to beat"
           },
           "dead_rule": {
             "type": "string",
@@ -3870,7 +3754,7 @@
           "unsure_rule": {
             "type": "string",
             "title": "Unsure Rule",
-            "description": "Methods A and B: unsure tissue; Method C: borderline tissue"
+            "description": "What the method reports besides dead: border and unsure tissue"
           },
           "range_shown": {
             "type": "boolean",
@@ -3903,7 +3787,7 @@
           "name": {
             "type": "string",
             "title": "Name",
-            "description": "e.g. \"Method B: DBSCAN + RF\""
+            "description": "e.g. \"Method B: boosted trees\""
           },
           "text": {
             "type": "string",
@@ -3930,7 +3814,7 @@
           "file": {
             "type": "string",
             "title": "File",
-            "description": "Path inside engine/models/, e.g. kmeans_rf/kmeans_rf.joblib"
+            "description": "Path inside engine/models/, e.g. unet/unet.onnx"
           },
           "version": {
             "type": "string",
@@ -3960,7 +3844,8 @@
                 "type": "null"
               }
             ],
-            "title": "Low Pct"
+            "title": "Low Pct",
+            "description": "Methods A and B: dead tissue alone"
           },
           "high_pct": {
             "anyOf": [
@@ -3971,12 +3856,13 @@
                 "type": "null"
               }
             ],
-            "title": "High Pct"
+            "title": "High Pct",
+            "description": "Methods A and B: dead and border tissue together"
           },
           "shown": {
             "type": "boolean",
             "title": "Shown",
-            "description": "Show this range in reports. Method C shows its range; Methods A and B hide theirs (PLAN.md §2g)"
+            "description": "Show this range in reports. Method C marks no border, so it has no range"
           }
         },
         "type": "object",
@@ -4034,6 +3920,88 @@
         ],
         "title": "RestoreReport",
         "description": "What a restore added. Restoring never overwrites: hearts already here are skipped."
+      },
+      "RuleResult": {
+        "properties": {
+          "dead_pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dead Pct",
+            "description": "Dead share of the muscle: little stain, leaning cream"
+          },
+          "dead_px": {
+            "type": "integer",
+            "title": "Dead Px"
+          },
+          "dead_mg": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dead Mg"
+          },
+          "muscle_px": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Muscle Px",
+            "description": "The method's own muscle: what its percentages are of"
+          },
+          "borderline_pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Borderline Pct",
+            "description": "Only in results stored before pipeline 2.0.0"
+          },
+          "borderline_px": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Borderline Px",
+            "description": "Only in results stored before pipeline 2.0.0"
+          },
+          "range": {
+            "$ref": "#/components/schemas/PctRange"
+          }
+        },
+        "type": "object",
+        "required": [
+          "dead_pct",
+          "dead_px",
+          "dead_mg",
+          "muscle_px",
+          "borderline_pct",
+          "borderline_px",
+          "range"
+        ],
+        "title": "RuleResult",
+        "description": "Method C."
       },
       "SliceError": {
         "properties": {
@@ -4162,29 +4130,29 @@
             "$ref": "#/components/schemas/TissueResult"
           },
           "method_a": {
-            "$ref": "#/components/schemas/MethodAResult"
+            "$ref": "#/components/schemas/LearnedResult"
           },
           "method_b": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/MethodBResult"
+                "$ref": "#/components/schemas/LearnedResult"
               },
               {
                 "type": "null"
               }
             ],
-            "description": "Method B, DBSCAN + RF (pipeline 0.6.0 on); null for results stored by an earlier pipeline"
+            "description": "Null for results stored before pipeline 0.6.0"
           },
           "method_c": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/MethodCResult"
+                "$ref": "#/components/schemas/RuleResult"
               },
               {
                 "type": "null"
               }
             ],
-            "description": "Method C, the stain ratio (pipeline 0.5.0 on, where it was called Method B); null for results stored by an earlier pipeline"
+            "description": "Null for results stored before pipeline 0.5.0"
           },
           "qc_flags": {
             "items": {
@@ -4285,6 +4253,18 @@
               }
             ],
             "title": "Method C Dead Pct"
+          },
+          "traced_dead_pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Traced Dead Pct",
+            "description": "Dead share of the muscle in the AI-assisted tracings, the reference (not expert-checked)"
           }
         },
         "type": "object",
@@ -4294,7 +4274,8 @@
           "total_weight_mg",
           "method_a_dead_pct",
           "method_b_dead_pct",
-          "method_c_dead_pct"
+          "method_c_dead_pct",
+          "traced_dead_pct"
         ],
         "title": "StudyHeart"
       },
@@ -4602,7 +4583,7 @@
           "tissue_px": {
             "type": "integer",
             "title": "Tissue Px",
-            "description": "Shared tissue (Method A's), real holes removed, uncertain holes kept"
+            "description": "Muscle: living, dead and border tissue found by Method A"
           },
           "tissue_mm2": {
             "anyOf": [
@@ -4617,16 +4598,26 @@
           },
           "holes_removed_px": {
             "type": "integer",
-            "title": "Holes Removed Px"
+            "title": "Holes Removed Px",
+            "description": "Gaps enclosed by the tissue (chambers, tears), not counted"
+          },
+          "non_muscle_px": {
+            "type": "integer",
+            "title": "Non Muscle Px",
+            "description": "Fat, vessels and connective tissue, not counted",
+            "default": 0
           },
           "holes_uncertain_px": {
             "type": "integer",
-            "title": "Holes Uncertain Px"
+            "title": "Holes Uncertain Px",
+            "description": "Only in results stored before pipeline 2.0.0",
+            "default": 0
           },
           "filled_px": {
             "type": "integer",
             "title": "Filled Px",
-            "description": "Enclosed gaps filled in as tissue (glare, very pale tissue)"
+            "description": "Only in results stored before pipeline 2.0.0",
+            "default": 0
           }
         },
         "type": "object",
@@ -4634,6 +4625,7 @@
           "tissue_px",
           "tissue_mm2",
           "holes_removed_px",
+          "non_muscle_px",
           "holes_uncertain_px",
           "filled_px"
         ],

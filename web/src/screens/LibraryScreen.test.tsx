@@ -18,10 +18,10 @@ describe('LibraryScreen', () => {
     expect(headers.indexOf('Method A dead')).toBeLessThan(headers.indexOf('Method C dead'));
     expect(within(table).getByText('Heart 206')).toBeTruthy();
     expect(within(table).getAllByText('20.0%')).toHaveLength(2);
-    // Method C's range is shown; the forests' (A and B) are not (PLAN.md §2g).
-    expect(within(table).getAllByText('7.0–13.0%')).toHaveLength(2);
-    expect(within(table).queryByText('17.0–23.0%')).toBeNull();
-    expect(within(table).queryByText('28.0–32.0%')).toBeNull();
+    // A and B show dead to dead + border; Method C marks no border, so it has no range (PLAN.md §14).
+    expect(within(table).getAllByText('20.0–23.0%')).toHaveLength(2);
+    expect(within(table).getAllByText('30.0–32.0%')).toHaveLength(2);
+    expect(within(table).getAllByText('10.0%')).toHaveLength(2);
     expect(screen.getByRole('button', { name: 'Remove heart 206 from favourites' })).toBeTruthy();
     expect(screen.getByText('2 hearts analysed on this computer.')).toBeTruthy();
   });

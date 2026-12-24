@@ -18,12 +18,11 @@ from starlette.background import BackgroundTask
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 from starlette.staticfiles import StaticFiles
 
-from ttc_pipeline import PIPELINE_VERSION, Models, parse_name
-from ttc_pipeline.method_c import StainRatioModel
+from ttc_pipeline import PIPELINE_VERSION, ColourRule, ModelFiles, parse_name
 
 from . import API_VERSION, demo
 from .backup import BadBackup, restore_backup, write_backup
-from .catalog import LAYERS, METHOD_LETTERS, METHOD_NAMES, METHODS_MARK, methods
+from .catalog import LAYERS, METHOD_LETTERS, METHODS_MARK, methods
 from .export import hearts_csv, methods_paragraphs, safe_name, slices_csv, write_bundle
 from .hearts import MixedVersions, heart_record, summarise
 from .jobs import Entry, JobManager
@@ -71,9 +70,9 @@ _META = TypeAdapter(list[UploadMeta])
 
 
 def create_app(settings: Settings) -> FastAPI:
-    """Build the app. Outside mock mode this loads every model file first, so a bad one stops the launch."""
-    models = None if settings.mock else Models.load(settings.models_dir)
-    stain = models.stain if models else StainRatioModel.load(settings.models_dir)
+    """Build the app. Outside mock mode this checks every model file first, so a bad one stops the launch."""
+    models = None if settings.mock else ModelFiles.check(settings.models_dir)
+    rule = models.rule if models else ColourRule.load(settings.models_dir)
     pipeline_version = MOCK_PIPELINE_VERSION if settings.mock else PIPELINE_VERSION
     manifest_sha256 = models.manifest_sha256 if models else None
     store = Store(settings.data_dir)
@@ -103,7 +102,7 @@ def create_app(settings: Settings) -> FastAPI:
         mock=settings.mock,
         models_manifest_sha256=manifest_sha256,
         models=model_files(models.files) if models else [],
-        methods=methods(stain),
+        methods=methods(rule),
         layers=LAYERS,
         accepted_extensions=list(ACCEPTED_SUFFIXES),
         max_upload_mb=settings.max_upload_bytes // 2**20,
@@ -159,6 +158,35 @@ def create_app(settings: Settings) -> FastAPI:
     )
     sync = SyncService(library, store, backend, settings.data_dir, API_VERSION, settings.sync_interval_s)
 
+    def measure_again() -> int:
+        """Queue every library scan measured by Cardia v1 (pipeline 0.x), from the stored copy of its image.
+        Its new result takes the old one's place in the heart. Returns how many were queued."""
+        entries, labels = [], set()
+        for heart in reversed(library.list_hearts()):
+            if heart["label"] in labels:  # a second heart with this label can't be told apart when filing
+                continue
+            labels.add(heart["label"])
+            for s in heart["slices"]:
+                r = store.read_result(s["slice_id"])
+                path = store.image_path(r["image_sha256"]) if r else None
+                if path is None or r["mock"] or not r["pipeline_version"].startswith("0."):
+                    continue
+                entries.append(
+                    Entry(
+                        index=len(entries),
+                        file_name=r["file_name"],
+                        heart_id=heart["label"],
+                        weight_mg=r["weight_mg"],
+                        image_sha256=r["image_sha256"],
+                        image_path=str(path),
+                        slice_id=manager.slice_id(r["image_sha256"], r["file_name"]),
+                        typed_weight_mg=s["typed_weight_mg"],
+                    )
+                )
+        if entries:
+            manager.submit(entries)
+        return len(entries)
+
     @asynccontextmanager
     async def lifespan(app: FastAPI):
         store.open()
@@ -166,6 +194,8 @@ def create_app(settings: Settings) -> FastAPI:
         if dropped := library.drop_repeated_scans(scan_of):
             log.warning("took %d repeated scans out of their hearts (their results stay on disk)", dropped)
         manager.start()
+        if not settings.mock and (n := measure_again()):
+            log.warning("measuring %d scans again with pipeline %s", n, pipeline_version)
         if not settings.public:  # a server must not read folders a visitor names
             watcher.start()
         sync.start()
@@ -362,15 +392,14 @@ def create_app(settings: Settings) -> FastAPI:
     # export (PLAN.md §1e) -----------------------------------------------------------------------
 
     def _stored_settings() -> AppSettings:
-        """The saved settings. A headline method saved before the three methods (API 0.8.0) meant another method
-        under the same letter ("b" was the stain ratio, "c" the retired stain hue), so it falls back to the
-        default (Method A). On the public site nothing is saved for everyone: each browser keeps its own
+        """The saved settings. A headline method saved before pipeline 2 (API 0.9.0) meant another method under
+        the same letter, so it falls back to the default (Method A). On the public site nothing is saved for everyone: each browser keeps its own
         (web/src/lib/site.ts), and the engine always uses the defaults."""
         if settings.public:
             return AppSettings()
         saved = library.get_settings()
         stored = {k: v for k, v in saved.items() if k in AppSettings.model_fields}
-        if saved.get(METHODS_MARK) != METHOD_LETTERS or stored.get("headline_method") not in METHOD_NAMES:
+        if saved.get(METHODS_MARK) != METHOD_LETTERS or stored.get("headline_method") not in ("a", "b"):
             stored.pop("headline_method", None)
         return AppSettings.model_validate(stored)
 
@@ -425,9 +454,7 @@ def create_app(settings: Settings) -> FastAPI:
         if heart["summary"] is None:
             raise HTTPException(409, "These slices were analysed with different pipeline versions or models.")
         ordered = [results[s["slice_id"]] for s in heart["slices"]]
-        paragraphs = methods_paragraphs(
-            ordered, heart["summary"], heart["label"], stain, _settings()["headline_method"]
-        )
+        paragraphs = methods_paragraphs(ordered, heart["summary"], heart["label"], rule, _settings()["headline_method"])
         return [MethodsParagraph.model_validate(p) for p in paragraphs]
 
     @api.get(
@@ -444,7 +471,7 @@ def create_app(settings: Settings) -> FastAPI:
         ordered = [results[s["slice_id"]] for s in heart["slices"]]
         try:
             paragraphs = (
-                methods_paragraphs(ordered, heart["summary"], heart["label"], stain, _settings()["headline_method"])
+                methods_paragraphs(ordered, heart["summary"], heart["label"], rule, _settings()["headline_method"])
                 if heart["summary"]
                 else []
             )

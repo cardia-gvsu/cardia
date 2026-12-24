@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DASH, bytes, mg, methodOrder, missingMethodsNote, pct, plural, range, shortHash } from './format';
+import { DASH, bytes, measuredByV1, mg, methodOrder, missingMethodsNote, pct, plural, range, shortHash } from './format';
 
 describe('format', () => {
   it('shows percentages with one decimal and a dash for missing values', () => {
@@ -25,8 +25,15 @@ describe('format', () => {
     expect(methodOrder('a')).toEqual(['a', 'b', 'c']);
     expect(methodOrder('b')).toEqual(['b', 'a', 'c']);
     expect(methodOrder('c')).toEqual(['c', 'a', 'b']);
-    // Results stored before pipeline 0.6.0 have no Method B (DBSCAN + RF).
+    // Results stored before pipeline 0.6.0 have no Method B.
     expect(methodOrder('b', (m) => m !== 'b')).toEqual(['a', 'c']);
+  });
+
+  it('knows what Cardia v1 measured', () => {
+    expect(measuredByV1('0.6.0')).toBe(true);
+    expect(measuredByV1('2.0.0')).toBe(false);
+    expect(measuredByV1('mock')).toBe(false);
+    expect(measuredByV1(undefined)).toBe(false);
   });
 
   it('says which methods an earlier pipeline left out', () => {

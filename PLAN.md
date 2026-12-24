@@ -9,7 +9,7 @@
    * what is in each slice;
    * what the result means for the heart.
 
-   Three methods run on every slice (§2, D13): **Method A "K-Means + RF"** (the notebook; the default headline) and **Method B "DBSCAN + RF"** (§2j, the DBSCAN notebook), shown side by side, and **Method C "stain ratio"** (§2i, a colour rule with no machine learning), shown apart. Analysis runs on the user's computer (on the public demo, on its server). Reports are stored locally and, if the user signs in, synced to the cloud so the same library is available on every computer and can be shared with the lab.
+   *Since pipeline 2.0.0 (D16, §14) the methods are A "U-Net", B "boosted trees" and C "colour rule"; what follows describes version 1.* Three methods run on every slice (§2, D13): **Method A "K-Means + RF"** (the notebook; the default headline) and **Method B "DBSCAN + RF"** (§2j, the DBSCAN notebook), shown side by side, and **Method C "stain ratio"** (§2i, a colour rule with no machine learning), shown apart. Analysis runs on the user's computer (on the public demo, on its server). Reports are stored locally and, if the user signs in, synced to the cloud so the same library is available on every computer and can be shared with the lab.
 2. **Learn.** A course for someone with no biology background, built around an animated, interactive 3D heart. It covers what the heart is, what an infarct is, why we measure it, how TTC staining works, the traditional methods, and what our method does. It includes quizzes along the way. English only (languages dropped 2026-11-23, D10).
 
 ---
@@ -33,6 +33,7 @@
 | D13 | **Three methods (2026-11-25, pipeline 0.6.0, API 0.8.0).** Method A "K-Means + RF" (default headline) and Method B "DBSCAN + RF", from `GVSU_Infarct_Pipeline_dbscan_search.ipynb` ("Tuned DBSCAN + RF", §2j), are compared side by side; the stain ratio becomes Method C and is shown apart as a colour rule with no machine learning. Results stored by pipeline 0.5.x show their stain ratio as Method C and no Method B; a headline saved before API 0.8.0 falls back to A. | Asked for by the team: compare the two clustering teachers (K-Means vs DBSCAN) on the same forest recipe, and keep the non-ML colour rule visible but distinct. The DBSCAN variant chosen was the notebook's best (held-out Dice 0.864 there, 0.862 here). |
 | D14 | **A public demo online (2026-11-26, PR #23).** The same web app and engine run on a Vultr server at <https://139-84-209-207.sslip.io>, behind Caddy (HTTPS on a free sslip.io name), and redeploy on every push to `main` (`deploy/`, `.github/workflows/deploy.yml`). The engine runs with `--public`: it still listens on 127.0.0.1 only, the UI is served from the same address, there is no per-launch token, every visitor shares one library (anyone can see, add and delete hearts), and the watch folder, backup, restore, cloud sync and shared settings are off (2026-12-22: each browser keeps its own settings and Learn progress). The app says that scans go to the server and into the shared library. The local app is unchanged. | GVSU shared its lab data with us to use as we like, including deploying it (confirmed 2026-11-28; the data is private but not secret), so a hosted version needs no data agreement. A link lets the lab, reviewers and students try Cardia without installing anything. Accounts (Phase B item 1) would give each visitor their own library. |
 | D15 | **Real 3D heart models (2026-11-26, PR #22).** Learn and the landing page show two Sketchfab models under CC BY 4.0: "Realistic Human Heart" by neshallads (the outside) and "Human Heart Internal Structure 3D Model" by Haiqa Arif (the inside: chambers, valves, septum). They are compressed for the web and kept in `web/public/models/`, with credits in `CREDITS.md`, beside the 3D view and on the Help page. The heart modelled in code stays underneath, unseen, with the §3f part ids, so labels, hover and click-the-part quizzes work as before; a highlighted part glows over the real model in its shape. | Settles §13 item 8. CC BY 4.0 asks only for credit (no ShareAlike, unlike Z-Anatomy), and the models look like a real heart, which the coded one did not. |
+| D16 | **The analysis is rebuilt on AI-assisted tracings (2026-12-24, pipeline 2.0.0, API 0.9.0).** Method A "U-Net" is the headline, Method B "boosted trees" may lead instead, and Method C "colour rule" is a check that never leads. Supersedes D4, D12 and D13, and the second half of D6: the models learn from AI tracings, because no human ones could be had. The app itself still contains no Claude. Details: §14. | Version 1 learned from a fixed brightness cut-off and read healthy hearts as up to 34% dead. |
 
 ### What changed from the 2026-11-18 plan
 
@@ -140,6 +141,8 @@
 ---
 
 ## 2. Analysis pipelines (per slice, fully automatic)
+
+*Version 1, kept as the record of how it worked. Pipeline 2.0.0 replaced all of it except reading the file (D16, §14).*
 
 The app runs **three methods on every slice** (D13) and shows all three. They share every step except the dead/alive decision:
 
@@ -271,6 +274,8 @@ Fixed settings (`CFG`): `seed=42`, `paper_target_linear=0.88`, `hole_small_frac=
 * **Model 2.0.0 (2026-11-30, pipeline 0.7.0).** Two changes, from the multi-seed study for the paper: (1) DBSCAN is tuned on the engine's tissue masks, the same pixels the forest trains on, and a setting is scored only where Ref-1 has a label (model 1.0.0 tuned on the notebook's masks; in one held-out fold its settings found no colour groups on the engine's pixels); (2) 10 forests, one per seed (42, 1–9) with that seed's own settings, and the app averages their dead probabilities. A single forest's held-out heart MAE vs Ref-1 is 5.6 ± 0.7 pp over the seeds and a heart's result has an SD of 4.0 pp across seeds on average; the average of 10 gives 4.2 pp (Dice 0.880, AUC 0.947; YHS 18.1 pp; edge ring 21.4; shadow flips 26% / 45%; time-control hearts 21.1 / 7.0 / 25.0 / 31.1%), and the shipped model is 2.5 pp from its held-out versions (was 11.2 pp), time-control hearts 19.3 / 8.2 / 25.9 / 25.7%. The 80 held-out tunings match the paper's run setting for setting. Methods A and C are unchanged, bit for bit; Method B takes about 2.5 s more per slice.
 
 ### 2h. Evidence and known limits
+
+*Version 1 only. The references here (Ref-0, Ref-1, Ref-YHS: a fixed brightness cut-off) are retired; the reference is now the AI-assisted tracings (§14b).*
 
 *Historical: the Method B column below is the retired a\* cut. The scorecard now scores the three current methods (README table); their limits are in §2e and below for A, §2j for B and §2i for C.*
 
@@ -453,6 +458,8 @@ Public demo (D14): Caddy (HTTPS) → the same engine with --public on a Vultr se
 
 ## 7. Keeping the app identical to the reference code
 
+*Since pipeline 2.0.0 the reference is the engine's own golden set, not the notebook. The gates below still hold; `cd engine && uv run python tests/make_golden.py` regenerates the set, and `ml/` checks that the exported network matches the trained one (within 0.02 points on all 30 slices).*
+
 - **Golden set:** the 30 study slices → `reference/golden/per_slice.csv` plus masks (tissue, holes removed, Method A dead, Method B dead, Method C dead and borderline), hashed in `engine/tests/golden/golden.sha256`. It includes every method's infarct % and range, unsure or borderline %, holes removed % and QC flags, with the pipeline version and the models manifest's SHA-256 (pipeline 0.6.0).
 - **Release gate:** on the reference OS, the engine matches exactly (same code, same models). Across operating systems, every slice must be within **0.1 pp** with **IoU ≥ 0.99** on every mask, and the QC flags must be identical. CI runs this on macOS and Linux for every change, and adds Windows in the desktop phase.
 - Any intended change bumps the pipeline version, regenerates the golden set from the notebook first, and is listed in "What's new".
@@ -568,6 +575,8 @@ Phase A is done; only Phase B is left. Phase A needed nothing from anyone outsid
 
 ## 12. Risks
 
+*Written for version 1. Version 2's limits are in §14e.*
+
 - **Methods A and B read time-control hearts high** (§2h limit 1, §2j). Method C, shown apart, reads them closest to YHS. The methods are shown side by side, with a warning where they are 30 points or more apart (§2g).
 - **Three numbers can confuse users.** Clear labels ("Method A: K-Means + RF", "Method B: DBSCAN + RF", "Method C: stain ratio"), one headline method, C shown apart as a colour rule, and the Learn module 10 explanation. Once the team chooses, the other methods move to a hidden "compare" setting or are removed.
 - **Shadows flip verdicts** (Methods A and B: 41% and 29% of dead pixels under a mild shadow; Method C steady at 0.14%). Scanner input helps but does not remove fold shadows. Mitigations: Phase 0 variants, the shadow warning, the scanning guide.
@@ -592,9 +601,56 @@ Phase A is done; only Phase B is left. Phase A needed nothing from anyone outsid
 6. **Platforms for the pilot:** the web app on macOS (decided 2026-11-20). Which browsers count as supported, and whether lab Windows PCs join through the web app before the desktop phase?
 7. ~~Languages in wave 1~~: dropped (2026-11-23, D10).
 8. ~~3D model source~~: decided 2026-11-26 (D15): two Sketchfab models under CC BY 4.0, over the heart modelled in code, which keeps the §3f part ids.
-9. **Which method to move forward with, A, B or C, and how to decide.** Proposed rule ◇: when Ref-2 tracings arrive, pick the method with the best Dice and heart MAE against Ref-2, with the YHS time-control check as a tie-breaker. Until then all three run.
+9. *Settled by D16.* **Which method to move forward with, A, B or C, and how to decide.** Proposed rule ◇: when Ref-2 tracings arrive, pick the method with the best Dice and heart MAE against Ref-2, with the YHS time-control check as a tie-breaker. Until then all three run.
 10. **Default headline method** while all three run: A (current default ◇), B or C?
 11. **Which ◇ proposals to accept** (§1k, §1f, §3e, §4 rollout, §8 pass rules).
 12. **Public repo and derived files: decided 2026-11-23, they are committed.** The study scans and `.out` files (already public in the research repo), the frozen models, the hand-marked hole outlines, the notebook's saved masks and results, and the golden set are in git. GVSU shared the data with us to use as we like, including deploying it (confirmed 2026-11-28): it is private but not secret. Left out: the notebook itself (22 MB) and its caches. Cloud sync follows §5.
 13. **Ranges, the high readings of Methods A and B on time-control hearts, and the choice of method: revisit once the app is built** (decided 2026-11-23). Teammates are working on method improvements; the best-performing approach is then implemented. Until then the app shows A and B side by side, C apart, and only C's range.
 14. **Golden parity in CI: decided 2026-11-23.** With the data in git (item 12), CI runs every parity and golden test on macOS and Linux. The research repo checkout for the a\* cut's parity test was dropped with that method (D12).
+
+---
+
+## 14. Version 2 of the analysis (2026-12-24, pipeline 2.0.0)
+
+### 14a. Why
+
+Version 1's forests were taught by colour groups and tuned against a fixed brightness cut-off, which is not a measurement of dead tissue. Scored against the tracings below, its three methods were 21.8, 19.6 and 7.1 points off per heart. Everything behind the UI was rebuilt: labels, models, tests and engine.
+
+### 14b. Labels
+
+30 slices, each traced 3 to 5 times by an AI model and combined pixel by pixel (`ml/labels/`, checksummed). Classes: not tissue, living, dead, border, non-muscle. They are the only reference now: the brightness cut-off files (`.out`, Ref-0, Ref-1, Ref-YHS) are used nowhere, and each slice's traced percentages are in `reference/tracings.csv`. No expert has validated them and no human tracing could be had, so the only claim allowed is **"agrees with AI-assisted tracing"**. The tracers did not see earlier results, but could see which heart numbers were controls.
+
+### 14c. Test
+
+Nested leave-one-heart-out with 5 seeds. Main score: mean distance per heart between measured and traced dead %. Within 1 point, the better Dice on infarct hearts wins; within 0.01 of that, the simpler method. `ml/cardia_ml/config.py` was fixed before the first score.
+
+| Method | Gap, points | Worst heart | Dice, infarct hearts |
+|---|---|---|---|
+| **U-Net, fine-tuned** (shipped, A) | **1.8** (seeds 1.7 to 2.0) | 6.6 | **0.877** |
+| *One tracing against the others* | *2.1* | *3.5* | *0.899* |
+| Average of trees and DINOv3 | 2.4 | 8.3 | 0.866 |
+| Frozen DINOv3 + small trained layer | 2.5 | 7.1 | 0.849 |
+| Boosted trees (shipped, B) | 2.8 | 8.9 | 0.865 |
+| Colour rule, refitted (shipped, C) | 3.6 | 8.5 | 0.832 |
+
+**Deviation from the plan, always to be reported:** the U-Net was planned as a comparison with one seed. After its first score was seen it was given the full test (5 seeds, changed photos) and judged by the unchanged rule. Choosing among the planned candidates inside the training hearts scores 2.7.
+
+### 14d. What the engine does
+
+```
+read → paper-based lighting correction ─┬─ A: U-Net (4 mirrored views averaged)  ─┐
+                                        ├─ B: 30 pixel features → boosted trees  ─┼─ class of every pixel → dead %, border %, mg
+                                        └─ C: stain and tint cut-offs             ─┘
+```
+
+* **Dead % = dead / (living + dead + border).** Border is reported beside it; the range runs from dead alone to dead and border together. Method C marks no border, so it has no range.
+* **Unsure:** the most likely class has a probability under 0.6. More than 15% of the muscle flags the slice.
+* **Input:** photos over 600,000 pixels are analysed at a reduced size and flagged `unvalidated_input`, as are files that are not TIFF.
+* **Files:** the U-Net runs in ONNX Runtime on the CPU (98 MB, a GitHub release asset, SHA-256 in the manifest). A study slice takes about 4 s and peaks at 0.7 GB, a 12-megapixel photo at 0.85 GB, so the 2 GB demo server can run it with one worker.
+* **Old results:** scans measured by pipeline 0.x are measured again when the engine starts.
+
+### 14e. Known limits
+
+* Heart 208 reads about 6.6 points too high: border and connective tissue are called dead.
+* Eight hearts, one lab, one scanner. The U-Net beats the trees on 7 of 8 hearts (Wilcoxon p ≈ 0.02); against the colour rule p ≈ 0.08.
+* The shipped models saw all 8 hearts; quote the held-out scores, never the app's own numbers for the study hearts.

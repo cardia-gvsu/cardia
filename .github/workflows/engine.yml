@@ -1,6 +1,6 @@
-# Engine checks on macOS and Linux (PLAN.md §7): lint, unit tests, and every parity and golden test.
-# The study data, models and golden set are in git, so nothing else is checked out. Runs on every PR
-# (no path filter) because branch protection on main requires it.
+# Engine checks on macOS and Linux (PLAN.md §7): lint, unit tests and every golden test. The study data and golden set
+# are in git; the U-Net's file (98 MB) comes from the GitHub release named in engine/models/manifest.json and is
+# cached. Runs on every PR (no path filter) because branch protection on main requires it.
 name: engine
 
 on:
@@ -30,7 +30,13 @@ jobs:
         with:
           enable-cache: true
           cache-dependency-glob: engine/uv.lock
+      - uses: actions/cache@v4
+        with:
+          path: engine/models/unet/unet.onnx
+          key: unet-${{ hashFiles('engine/models/manifest.json') }}
+          enableCrossOsArchive: true
       - run: uv sync --locked
+      - run: uv run python -m ttc_pipeline.models
       - run: uv run ruff check .
       - run: uv run ruff format --check .
       - run: uv run pytest -q -rs

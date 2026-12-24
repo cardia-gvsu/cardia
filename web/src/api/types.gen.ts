@@ -1,12 +1,12 @@
 // Generated from engine/cardia_api/openapi.json by `uv run python -m cardia_api.openapi`. Do not edit.
-// Cardia engine API 0.8.0.
+// Cardia engine API 0.9.0.
 
-export const API_VERSION = "0.8.0";
+export const API_VERSION = "0.9.0";
 
 /** Settings screen (PLAN.md §9 screen 11). Kept by the engine, so every browser sees the same. */
 export interface AppSettingsInput {
-  /** The method reports lead with. Default Method A (K-Means + RF) since pipeline 0.6.0 */
-  headline_method?: "a" | "b" | "c";
+  /** The method reports lead with. Default Method A, the U-Net */
+  headline_method?: "a" | "b";
   theme?: "system" | "light" | "dark";
   /** App language */
   language?: string;
@@ -19,8 +19,8 @@ export interface AppSettingsInput {
 
 /** Settings screen (PLAN.md §9 screen 11). Kept by the engine, so every browser sees the same. */
 export interface AppSettings {
-  /** The method reports lead with. Default Method A (K-Means + RF) since pipeline 0.6.0 */
-  headline_method: "a" | "b" | "c";
+  /** The method reports lead with. Default Method A, the U-Net */
+  headline_method: "a" | "b";
   theme: "system" | "light" | "dark";
   /** App language */
   language: string;
@@ -96,23 +96,18 @@ export interface Heart {
   summary: HeartSummary | null;
 }
 
-export interface HeartMethodA {
+export interface HeartLearned {
   dead_pct: number | null;
   dead_mg: number | null;
+  border_pct: number | null;
   unsure_pct: number | null;
   range: PctRange;
 }
 
-export interface HeartMethodB {
+export interface HeartRule {
   dead_pct: number | null;
   dead_mg: number | null;
-  unsure_pct: number | null;
-  range: PctRange;
-}
-
-export interface HeartMethodC {
-  dead_pct: number | null;
-  dead_mg: number | null;
+  /** Only in results stored before pipeline 2.0.0 */
   borderline_pct: number | null;
   range: PctRange;
 }
@@ -153,11 +148,11 @@ export interface HeartSummary {
   pipeline_version: string;
   models_manifest_sha256: string | null;
   mock: boolean;
-  method_a: HeartMethodA;
-  /** Null when any slice was analysed before pipeline 0.6.0 (no DBSCAN + RF) */
-  method_b: HeartMethodB | null;
-  /** Null when any slice was analysed before pipeline 0.5.0 (no stain ratio) */
-  method_c: HeartMethodC | null;
+  method_a: HeartLearned;
+  /** Null when any slice was analysed before pipeline 0.6.0 */
+  method_b: HeartLearned | null;
+  /** Null when any slice was analysed before pipeline 0.5.0 */
+  method_c: HeartRule | null;
 }
 
 export interface HeartSummaryRequest {
@@ -224,7 +219,7 @@ export interface JobSlice {
   seconds: number | null;
 }
 
-export type Layer = "original" | "corrected" | "tissue" | "holes_removed" | "holes_uncertain" | "filled" | "a_dead" | "a_unsure" | "a_probability" | "b_dead" | "b_unsure" | "b_probability" | "c_dead" | "c_borderline" | "c_stain_missing";
+export type Layer = "original" | "corrected" | "tissue" | "holes_removed" | "non_muscle" | "a_dead" | "a_border" | "a_unsure" | "a_probability" | "b_dead" | "b_border" | "b_unsure" | "b_probability" | "c_dead" | "c_paleness" | "holes_uncertain" | "filled" | "c_borderline" | "c_stain_missing";
 
 export interface LayerInfo {
   key: Layer;
@@ -246,51 +241,33 @@ export interface LearnProgressDoc {
   updated_at: string | null;
 }
 
-export interface MethodAResult {
-  /** Dead share of the shared tissue: p >= 0.5 */
+/** Method A or B. */
+export interface LearnedResult {
+  /** Dead share of the muscle: living + dead + border */
   dead_pct: number | null;
   dead_px: number;
   /** dead_pct x slice weight; null without a weight */
   dead_mg: number | null;
-  /** 0.35 < p < 0.65 */
+  /** Tissue between dead and living, reported beside dead_pct and never inside it */
+  border_pct: number | null;
+  border_px: number | null;
+  /** The method's own muscle: what its percentages are of */
+  muscle_px: number | null;
+  /** Muscle whose most likely class has a probability under 0.6 */
   unsure_pct: number | null;
-  /** More than 15% of the tissue is unsure */
+  /** More than 15% of the muscle is unsure */
   many_unsure: boolean;
-  range: PctRange;
-}
-
-export interface MethodBResult {
-  /** Dead share of the shared tissue: p >= 0.5 (DBSCAN + RF forest) */
-  dead_pct: number | null;
-  dead_px: number;
-  /** dead_pct x slice weight; null without a weight */
-  dead_mg: number | null;
-  /** 0.35 < p < 0.65 */
-  unsure_pct: number | null;
-  /** More than 15% of the tissue is unsure */
-  many_unsure: boolean;
-  range: PctRange;
-}
-
-export interface MethodCResult {
-  /** Dead share of the shared tissue: less than half the red stain of living muscle, leaning cream */
-  dead_pct: number | null;
-  dead_px: number;
-  dead_mg: number | null;
-  /** Between 40% and 60% of the living stain */
-  borderline_pct: number | null;
-  borderline_px: number;
   range: PctRange;
 }
 
 export interface MethodInfo {
   key: "a" | "b" | "c";
-  /** Label to show, e.g. "Method A: K-Means + RF" */
+  /** Label to show, e.g. "Method A: U-Net" */
   name: string;
-  /** Methods A and B learn from the photos (compared side by side); Method C is a colour rule */
+  /** Methods A and B learned from AI-assisted tracings; Method C is a colour rule, shown as the score to beat */
   kind: "machine_learning" | "colour_rule";
   dead_rule: string;
-  /** Methods A and B: unsure tissue; Method C: borderline tissue */
+  /** What the method reports besides dead: border and unsure tissue */
   unsure_rule: string;
   /** Whether reports show this method's range (PLAN.md §2g) */
   range_shown: boolean;
@@ -299,7 +276,7 @@ export interface MethodInfo {
 /** A Methods paragraph for one method (PLAN.md §1d): what was done, with versions and model hashes. */
 export interface MethodsParagraph {
   method: "a" | "b" | "c";
-  /** e.g. "Method B: DBSCAN + RF" */
+  /** e.g. "Method B: boosted trees" */
   name: string;
   /** English. For demo (--mock) results, a warning instead of a paragraph */
   text: string;
@@ -307,16 +284,18 @@ export interface MethodsParagraph {
 }
 
 export interface ModelFile {
-  /** Path inside engine/models/, e.g. kmeans_rf/kmeans_rf.joblib */
+  /** Path inside engine/models/, e.g. unet/unet.onnx */
   file: string;
   version: string;
   sha256: string;
 }
 
 export interface PctRange {
+  /** Methods A and B: dead tissue alone */
   low_pct: number | null;
+  /** Methods A and B: dead and border tissue together */
   high_pct: number | null;
-  /** Show this range in reports. Method C shows its range; Methods A and B hide theirs (PLAN.md §2g) */
+  /** Show this range in reports. Method C marks no border, so it has no range */
   shown: boolean;
 }
 
@@ -329,6 +308,21 @@ export interface RestoreReport {
   slice_results_copied: number;
   images_copied: number;
   backup_created_at: string | null;
+}
+
+/** Method C. */
+export interface RuleResult {
+  /** Dead share of the muscle: little stain, leaning cream */
+  dead_pct: number | null;
+  dead_px: number;
+  dead_mg: number | null;
+  /** The method's own muscle: what its percentages are of */
+  muscle_px: number | null;
+  /** Only in results stored before pipeline 2.0.0 */
+  borderline_pct: number | null;
+  /** Only in results stored before pipeline 2.0.0 */
+  borderline_px: number | null;
+  range: PctRange;
 }
 
 export interface SliceError {
@@ -356,11 +350,11 @@ export interface SliceResult {
   models: ModelFile[];
   mock: boolean;
   tissue: TissueResult;
-  method_a: MethodAResult;
-  /** Method B, DBSCAN + RF (pipeline 0.6.0 on); null for results stored by an earlier pipeline */
-  method_b: MethodBResult | null;
-  /** Method C, the stain ratio (pipeline 0.5.0 on, where it was called Method B); null for results stored by an earlier pipeline */
-  method_c: MethodCResult | null;
+  method_a: LearnedResult;
+  /** Null for results stored before pipeline 0.6.0 */
+  method_b: LearnedResult | null;
+  /** Null for results stored before pipeline 0.5.0 */
+  method_c: RuleResult | null;
   qc_flags: ("unvalidated_input" | "many_unsure" | "holes_removed" | "uncertain_holes")[];
   layers: Layer[];
 }
@@ -372,6 +366,8 @@ export interface StudyHeart {
   method_a_dead_pct: number | null;
   method_b_dead_pct: number | null;
   method_c_dead_pct: number | null;
+  /** Dead share of the muscle in the AI-assisted tracings, the reference (not expert-checked) */
+  traced_dead_pct: number | null;
 }
 
 /** The hearts the pipeline was checked on (PLAN.md §1d), as context for a report. Compare a heart with them only when it was measured with the same pipeline version and model files. */
@@ -430,12 +426,16 @@ export interface SyncWorkspaceChoice {
 }
 
 export interface TissueResult {
-  /** Shared tissue (Method A's), real holes removed, uncertain holes kept */
+  /** Muscle: living, dead and border tissue found by Method A */
   tissue_px: number;
   tissue_mm2: number | null;
+  /** Gaps enclosed by the tissue (chambers, tears), not counted */
   holes_removed_px: number;
+  /** Fat, vessels and connective tissue, not counted */
+  non_muscle_px: number;
+  /** Only in results stored before pipeline 2.0.0 */
   holes_uncertain_px: number;
-  /** Enclosed gaps filled in as tissue (glare, very pale tissue) */
+  /** Only in results stored before pipeline 2.0.0 */
   filled_px: number;
 }
 

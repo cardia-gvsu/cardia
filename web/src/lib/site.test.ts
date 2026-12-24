@@ -17,8 +17,10 @@ describe('the public site', () => {
 
   it('keeps a visitor’s settings in their browser, and only the ones that are theirs', () => {
     expect(withVisitorSettings(SETTINGS)).toEqual(SETTINGS);
-    saveVisitorSettings({ ...SETTINGS, headline_method: 'c', theme: 'dark', watch_folder: '/scans', watch_enabled: true });
-    expect(withVisitorSettings(SETTINGS)).toEqual({ ...SETTINGS, headline_method: 'c', theme: 'dark' });
+    saveVisitorSettings({ ...SETTINGS, headline_method: 'b', theme: 'dark', watch_folder: '/scans', watch_enabled: true });
+    saveVisitorSettings({ ...SETTINGS, headline_method: 'b', theme: 'dark', watch_folder: '/scans', watch_enabled: true });
+    expect(withVisitorSettings(SETTINGS)).toEqual({ ...SETTINGS, headline_method: 'b', theme: 'dark' });
+    expect(withVisitorSettings(SETTINGS)).toEqual({ ...SETTINGS, headline_method: 'b', theme: 'dark' });
   });
 
   it('ignores stored values it does not know', () => {

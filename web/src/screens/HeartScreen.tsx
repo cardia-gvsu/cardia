@@ -6,7 +6,7 @@ import type { Heart, HeartSlice, HeartUpdate } from '../api/types.gen';
 import { EngineError } from '../api/client';
 import { Context, ExportCard, MethodsText, PrintDetails, Quality, Strip } from '../components/HeartReport';
 import { ErrorNote, MethodsPanel } from '../components/ui';
-import { DASH, METHOD_SHORT, QC_LABEL, date, mg, methodOrder, missingMethodsNote, pct, plural, shortHash } from '../lib/format';
+import { DASH, METHOD_SHORT, QC_LABEL, V1_NOTE, date, measuredByV1, mg, methodOrder, missingMethodsNote, pct, plural, shortHash } from '../lib/format';
 import { useTitle } from '../lib/hooks';
 import { typedWeight } from '../lib/filenames';
 import { DISAGREE_PP, disagrees, heartMethod, slicePct } from '../lib/report';
@@ -480,6 +480,7 @@ export function HeartScreen({ heartKey }: { heartKey: string }) {
       {s ? (
         <section className="stack" aria-label="Heart numbers" data-tour="numbers">
           <MethodsPanel summary={s} headline={settings.headline_method} />
+          {measuredByV1(s.pipeline_version) && <p className="note warn">{V1_NOTE}</p>}
           {missingMethodsNote((['b', 'c'] as const).filter((m) => heartMethod(s, m) === null)) && (
             <p className="fine">{missingMethodsNote((['b', 'c'] as const).filter((m) => heartMethod(s, m) === null))}</p>
           )}

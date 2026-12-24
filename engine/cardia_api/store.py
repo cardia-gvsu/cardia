@@ -29,7 +29,7 @@ LEGACY_C_LAYERS = {"c_dead": "b_dead", "c_borderline": "b_borderline", "c_stain_
 def _stored_shape(result: dict) -> str:
     """Which contract a stored result was written with, from its shape (demo results all say "mock", so the
     pipeline version can't tell): "a_star_cut" (before 0.5.0: Method B was the retired a* cut, with its own
-    tissue_px), "stain_ratio_as_b" (0.5.x) or "current"."""
+    tissue_px), "stain_ratio_as_b" (0.5.x) or "current" (0.6.0 on; pipeline 2 only added fields)."""
     b = result.get("method_b")
     if isinstance(b, dict) and "tissue_px" in b:
         return "a_star_cut"

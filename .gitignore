@@ -1,12 +1,15 @@
 # --- Lab data and reference material ---
-# The study scans, .out files, frozen models, hole outlines, golden set and the notebook's saved masks
+# The study scans, .out files, tracings, small model files, golden set and version 1's outputs
 # are committed (decided 2026-11-23: not secret; the scans are already public in the research repo).
 # Left out: the notebook itself (22 MB), its caches and figures, and the link to the research repo.
 reference/*.ipynb
 reference/research-repo
-reference/results_local/*.pkl
-reference/results_local/figures/
-reference/results_local/new_photos/
+reference/v1/results_local/*.pkl
+reference/v1/results_local/figures/
+reference/v1/results_local/new_photos/
+
+# The U-Net (98 MB): a GitHub release asset, downloaded and checked by engine/ttc_pipeline/models.py
+engine/models/unet/unet.onnx
 
 # --- Python ---
 .venv/

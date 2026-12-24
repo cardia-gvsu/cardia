@@ -116,7 +116,7 @@ export function Quality({ heart }: { heart: Heart }) {
           ? 'Slice area and weight can be compared once three or more slices have both.'
           : q.areaWeightR >= AREA_WEIGHT_R
             ? `Slice areas and weights agree (r = ${q.areaWeightR.toFixed(2)}).`
-            : `Slice areas and weights: r = ${q.areaWeightR.toFixed(2)}, below the ${AREA_WEIGHT_R} the study set reached.`}{' '}
+            : `Slice areas and weights: r = ${q.areaWeightR.toFixed(2)}, below the ${AREA_WEIGHT_R} Cardia looks for (the study hearts average 0.94).`}{' '}
         This is a research tool for guinea pig hearts; it does not diagnose anyone.
       </p>
     </section>
@@ -260,6 +260,9 @@ function StudyTable({ set }: { set: StudySet }) {
               <th scope="col" className="num">
                 Weight
               </th>
+              <th scope="col" className="num">
+                Tracing
+              </th>
               {METHODS.map((m) => (
                 <th key={m} scope="col" className="num">
                   {METHOD_SHORT[m]}
@@ -273,6 +276,7 @@ function StudyTable({ set }: { set: StudySet }) {
                 <th scope="row">{h.heart_id}</th>
                 <td className="num">{h.slices}</td>
                 <td className="num">{h.total_weight_mg === null ? DASH : `${h.total_weight_mg} mg`}</td>
+                <td className="num">{pct(h.traced_dead_pct)}</td>
                 {METHODS.map((m) => (
                   <td key={m} className="num">
                     {pct(studyValue(h, m))}
@@ -285,7 +289,9 @@ function StudyTable({ set }: { set: StudySet }) {
       </div>
       <p className="fine" style={{ marginTop: 8 }}>
         Pipeline {set.pipeline_version}, model files {shortHash(set.models_manifest_sha256)}. Each heart&apos;s % is its slices&apos;
-        %, weighted by slice weight, as for any heart here.
+        %, weighted by slice weight, as for any heart here. Tracing is the reference: the dead % in the
+        AI-assisted tracings, which no expert has checked. The methods learned from these hearts, so they fit them better
+        than a new heart.
       </p>
     </details>
   );

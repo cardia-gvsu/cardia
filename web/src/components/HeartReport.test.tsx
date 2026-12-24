@@ -17,6 +17,7 @@ const STUDY: StudySet = {
     method_a_dead_pct: v,
     method_b_dead_pct: v / 2,
     method_c_dead_pct: v / 4,
+    traced_dead_pct: v + 1.5,
   })),
 };
 
@@ -37,6 +38,7 @@ describe('Context', () => {
     expect(screen.getAllByRole('img', { name: /^Study heart 100/ })).toHaveLength(3);
     fireEvent.click(screen.getByText('The study hearts as a table'));
     expect(within(screen.getByRole('table')).getAllByRole('row')).toHaveLength(5);
+    expect(within(screen.getByRole('table')).getByText('11.5%')).toBeTruthy();
   });
 
   it('compares a heart that is one of the study hearts with the others only', async () => {

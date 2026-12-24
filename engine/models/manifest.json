@@ -1,69 +1,32 @@
 {
-  "description": "Every model file the engine loads, with its SHA-256. The engine refuses a file that is missing or differs.",
+  "note": "Trained on AI-assisted tracings of 30 slices from 8 hearts. The held-out scores measure agreement with those tracings on hearts each model did not see, averaged over seeds; the files here saw all 8 hearts.",
+  "classes": [
+    "not_tissue",
+    "alive",
+    "dead",
+    "border",
+    "non_muscle"
+  ],
   "files": {
-    "dbscan_rf/dbscan_rf.json": {
-      "sha256": "55f9eeac880f241d53295f615199011b64641baaffe811b6316d5ea6843a1597",
-      "model_version": "2.0.0"
+    "unet/unet.onnx": {
+      "model_version": "2.0.0",
+      "sha256": "5889ae733a65cbe63f81ecee0520d97bece01c22683e4665f4218beb0fcc0b3b",
+      "held_out_gap_points": 1.8,
+      "held_out_dead_dice": 0.877,
+      "url": "https://github.com/cardia-gvsu/cardia/releases/download/models-v2.0.0/unet.onnx"
     },
-    "dbscan_rf/dbscan_rf_seed1.joblib": {
-      "sha256": "0eed79ad77b7023e1201ad1783b57988819ce7d3277e0b768a7abc9c3d2c8e83",
-      "model_version": "2.0.0"
+    "trees/trees.joblib": {
+      "model_version": "2.0.0",
+      "sha256": "57b054ceb28527fd5f203c59e7ce5019cbdc099182c307729fd939ae2d3d68c9",
+      "held_out_gap_points": 2.77,
+      "held_out_dead_dice": 0.865,
+      "sklearn_version": "1.10.0"
     },
-    "dbscan_rf/dbscan_rf_seed2.joblib": {
-      "sha256": "84ad3869cba5c69cb90b32c0ab9c46869db712cc12d92471b638eb7083c42244",
-      "model_version": "2.0.0"
-    },
-    "dbscan_rf/dbscan_rf_seed3.joblib": {
-      "sha256": "768251d2543edf467471766138b8a5c5fc322edeab2025a08e6201de1139cd55",
-      "model_version": "2.0.0"
-    },
-    "dbscan_rf/dbscan_rf_seed4.joblib": {
-      "sha256": "4331b08a7e0266d3f0c3a3eb69f3fac5036145320d26ffdefbf74982cf588187",
-      "model_version": "2.0.0"
-    },
-    "dbscan_rf/dbscan_rf_seed42.joblib": {
-      "sha256": "dc2cb4bfa4d05bcf4391ddac7064c100e128c44752e02f81633c6dc0618e9928",
-      "model_version": "2.0.0"
-    },
-    "dbscan_rf/dbscan_rf_seed5.joblib": {
-      "sha256": "eea59e183387f232d6fa53809f9d7c91f65a68478001c4dd764b0845742a7c07",
-      "model_version": "2.0.0"
-    },
-    "dbscan_rf/dbscan_rf_seed6.joblib": {
-      "sha256": "07cfe8226d9a479ba8ddd355c69e68cb54fbfee3a7c21006d3fa0cf4d28943e7",
-      "model_version": "2.0.0"
-    },
-    "dbscan_rf/dbscan_rf_seed7.joblib": {
-      "sha256": "f0b9017b88daf0d72c05cea89a1261b51037d12091f42c4b2fe03bcf3f22638d",
-      "model_version": "2.0.0"
-    },
-    "dbscan_rf/dbscan_rf_seed8.joblib": {
-      "sha256": "6efea1a9de417c1aacfe92b167eb56ddf20a71b57bd0f48e49a56ebc79871183",
-      "model_version": "2.0.0"
-    },
-    "dbscan_rf/dbscan_rf_seed9.joblib": {
-      "sha256": "263bee5388ebf38b732d3fb40c710744314318d0dd4826aa75407506f4455992",
-      "model_version": "2.0.0"
-    },
-    "holes/hole_model.joblib": {
-      "sha256": "6a6e6b37fc099d6aaa249869e2f15ca617301efecf7a587b188e6dd91ace05e9",
-      "model_version": "1.0.0"
-    },
-    "holes/hole_model.json": {
-      "sha256": "758231e620ddae5a121dd4eabdfe77d2aaa1a93cf606f3b819b49aa11ecd52ab",
-      "model_version": "1.0.0"
-    },
-    "kmeans_rf/kmeans_rf.joblib": {
-      "sha256": "1b4acf612822764967335c96a3829ad3bb48f59e4659eac29ddd1c039bc0d03d",
-      "model_version": "1.0.0"
-    },
-    "kmeans_rf/kmeans_rf.json": {
-      "sha256": "a267e710f881ab61d1f15f0e2984d9fa34c83bf12607bbaf2fe8758af69f0db5",
-      "model_version": "1.0.0"
-    },
-    "stain_ratio/stain_ratio.json": {
-      "sha256": "5bc4678af5918cd31990b9a1500db12b9f1b3b6301032738fff367db3905cd8b",
-      "model_version": "1.0.0"
+    "rule/rule.json": {
+      "model_version": "2.0.0",
+      "sha256": "79ba69c55c85c506450c77a6c6b5ca0b201060f7a504ea8d17f22658131adf0d",
+      "held_out_gap_points": 3.57,
+      "held_out_dead_dice": 0.832
     }
   }
 }

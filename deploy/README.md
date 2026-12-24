@@ -12,6 +12,8 @@ One server runs the engine and serves the web app; Caddy puts HTTPS in front on 
 4. The script ends by printing `DEPLOY_HOST` and `DEPLOY_SSH_KEY`. Add both as repository secrets (Settings > Secrets and variables > Actions).
 5. Push to `main` (or run the **deploy** workflow by hand). The site is then at `https://<ip with dashes>.sslip.io`.
 
+The engine downloads the U-Net's file (98 MB, GitHub release `models-v2.0.0`) the first time it starts, and checks its SHA-256. The release must exist before a deploy that needs it; without it the engine refuses to start. With 2 GB of RAM keep one worker.
+
 ## What public mode changes
 
 `python -m cardia_api --public` (see `engine/cardia_api/settings.py`): no per-launch token, any Host the proxy forwards, the UI is the same origin, the watch folder is off, and library backup and restore, cloud sync, and saving settings or Learn progress return 403 (each browser keeps its own). The engine still listens on `127.0.0.1` only. The web build uses `VITE_CARDIA_PUBLIC=1` so it talks to its own address.

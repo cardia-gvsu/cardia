@@ -15,14 +15,14 @@ function slice(extra: Partial<SliceResult> = {}): SliceResult {
     dpi: [600, 600],
     mm2_per_px: 0.01,
     analysed_at: '2026-11-23T10:00:00Z',
-    pipeline_version: '0.6.0',
+    pipeline_version: '2.0.0',
     models_manifest_sha256: null,
     models: [],
     mock: false,
-    tissue: { tissue_px: 1000, tissue_mm2: 10, holes_removed_px: 50, holes_uncertain_px: 0, filled_px: 20 },
-    method_a: { dead_pct: 25, dead_px: 250, dead_mg: 22.25, unsure_pct: 5, many_unsure: false, range: { low_pct: 20, high_pct: 30, shown: false } },
-    method_b: { dead_pct: 22, dead_px: 220, dead_mg: 19.58, unsure_pct: 4, many_unsure: false, range: { low_pct: 18, high_pct: 26, shown: false } },
-    method_c: { dead_pct: 20, dead_px: 200, dead_mg: 17.8, borderline_pct: 10, borderline_px: 100, range: { low_pct: 20, high_pct: 30, shown: true } },
+    tissue: { tissue_px: 1000, tissue_mm2: 10, holes_removed_px: 50, non_muscle_px: 30, holes_uncertain_px: 0, filled_px: 0 },
+    method_a: { dead_pct: 25, dead_px: 250, dead_mg: 22.25, border_pct: 5, border_px: 50, muscle_px: 1000, unsure_pct: 5, many_unsure: false, range: { low_pct: 25, high_pct: 30, shown: true } },
+    method_b: { dead_pct: 22, dead_px: 198, dead_mg: 19.58, border_pct: 4, border_px: 36, muscle_px: 900, unsure_pct: 4, many_unsure: false, range: { low_pct: 22, high_pct: 26, shown: true } },
+    method_c: { dead_pct: 20, dead_px: 200, dead_mg: 17.8, muscle_px: 1000, borderline_pct: null, borderline_px: null, range: { low_pct: null, high_pct: null, shown: false } },
     qc_flags: ['holes_removed'],
     layers: ['original', 'corrected'],
     ...extra,
@@ -53,10 +53,10 @@ describe('slice report', () => {
 
   it('says it in one line, headline method first, ranges only where shown', () => {
     expect(sliceSummary(slice(), 'a')).toBe(
-      '25.0% of the tissue is dead by Method A (Method B: 22.0%; Method C: 20.0%, range 20.0–30.0%). Holes were removed.',
+      '25.0% of the muscle is dead by Method A, range 25.0–30.0% (Method B: 22.0%, range 22.0–26.0%; Method C: 20.0%). Holes were removed.',
     );
-    expect(sliceSummary(slice(), 'c')).toBe(
-      '20.0% of the tissue is dead by Method C, range 20.0–30.0% (Method A: 25.0%; Method B: 22.0%). Holes were removed.',
+    expect(sliceSummary(slice(), 'b')).toBe(
+      '22.0% of the muscle is dead by Method B, range 22.0–26.0% (Method A: 25.0%, range 25.0–30.0%; Method C: 20.0%). Holes were removed.',
     );
     expect(sliceSummary(slice({ method_a: { ...slice().method_a, dead_pct: null } }), 'a')).toBe('No tissue was found in this scan.');
   });
@@ -64,41 +64,62 @@ describe('slice report', () => {
   it('leaves out the methods an earlier pipeline did not store', () => {
     const v05 = slice({ method_b: null });
     expect(sliceMissing(v05)).toEqual(['b']);
-    expect(sliceSummary(v05, 'b')).toBe('25.0% of the tissue is dead by Method A (Method C: 20.0%, range 20.0–30.0%). Holes were removed.');
+    expect(sliceSummary(v05, 'b')).toBe('25.0% of the muscle is dead by Method A, range 25.0–30.0% (Method C: 20.0%). Holes were removed.');
     expect(composition(v05, 'b')).toEqual([]);
     const v04 = slice({ method_b: null, method_c: null });
     expect(sliceMissing(v04)).toEqual(['b', 'c']);
-    expect(sliceSummary(v04, 'c')).toBe('25.0% of the tissue is dead by Method A. Holes were removed.');
+    expect(sliceSummary(v04, 'c')).toBe('25.0% of the muscle is dead by Method A, range 25.0–30.0%. Holes were removed.');
   });
 
   it('breaks the slice down per method, in mm² when the scan has a DPI', () => {
     const a = composition(slice(), 'a');
     expect(a.map((r) => [r.label, r.px, r.mm2, r.pctOfTissue])).toEqual([
-      ['Tissue', 1000, 10, 100],
+      ['Muscle', 1000, 10, 100],
       ['Dead', 250, 2.5, 25],
-      ['Alive', 750, 7.5, 75],
+      ['Border', 50, 0.5, 5],
+      ['Alive', 700, 7, 70],
       ['Unsure (inside the above)', 50, 0.5, 5],
     ]);
     const b = composition(slice(), 'b');
     expect(b.map((r) => [r.label, r.px, r.pctOfTissue])).toEqual([
-      ['Tissue', 1000, 100],
-      ['Dead', 220, 22],
-      ['Alive', 780, 78],
-      ['Unsure (inside the above)', 40, 4],
+      ['Muscle', 900, 100],
+      ['Dead', 198, 22],
+      ['Border', 36, 4],
+      ['Alive', 666, 74],
+      ['Unsure (inside the above)', 36, 4],
     ]);
     const c = composition(slice(), 'c');
     expect(c.map((r) => [r.label, r.px, r.pctOfTissue])).toEqual([
-      ['Tissue', 1000, 100],
+      ['Muscle', 1000, 100],
       ['Dead', 200, 20],
       ['Alive', 800, 80],
-      ['Borderline (40–60% of the stain)', 100, 10],
     ]);
-    expect(sharedParts(slice({ mm2_per_px: null }))[0]).toEqual({ label: 'Holes removed', px: 50, mm2: null, pctOfTissue: 5 });
+    expect(sharedParts(slice({ mm2_per_px: null }))).toEqual([
+      { label: 'Holes removed', px: 50, mm2: null, pctOfTissue: 5 },
+      { label: 'Not muscle (fat, valves, vessels)', px: 30, mm2: null, pctOfTissue: 3 },
+    ]);
+  });
+
+  it('still reads a result Cardia v1 measured: one tissue area, no border, Method C with its borderline', () => {
+    const v1 = slice({
+      pipeline_version: '0.6.0',
+      tissue: { tissue_px: 1000, tissue_mm2: 10, holes_removed_px: 50, non_muscle_px: 0, holes_uncertain_px: 10, filled_px: 20 },
+      method_a: { ...slice().method_a, border_pct: null, border_px: null, muscle_px: null },
+      method_c: { ...slice().method_c!, muscle_px: null, borderline_pct: 10, borderline_px: 100 },
+    });
+    expect(composition(v1, 'a').map((r) => [r.label, r.px])).toEqual([
+      ['Muscle', 1000],
+      ['Dead', 250],
+      ['Alive', 750],
+      ['Unsure (inside the above)', 50],
+    ]);
+    expect(composition(v1, 'c').at(-1)).toMatchObject({ label: 'Borderline (40–60% of the stain)', px: 100 });
+    expect(sharedParts(v1).map((r) => r.label)).toEqual(['Holes removed', 'Possible holes kept as tissue', 'Gaps filled in as tissue']);
   });
 });
 
 describe('methods that disagree badly', () => {
-  // Control heart 119, slice IS80: a heart that was never starved, read as 80% dead by Method A.
+  // What Cardia v1 did on control heart 119, slice IS80: a heart that was never starved, read as 80% dead.
   const bad = { method_a: { ...slice().method_a, dead_pct: 80.2 }, method_b: { ...slice().method_b!, dead_pct: 82.8 }, method_c: { ...slice().method_c!, dead_pct: 18.5 } };
 
   it('measures the gap over the methods a slice has', () => {

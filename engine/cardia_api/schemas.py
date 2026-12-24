@@ -16,6 +16,7 @@ class Model(BaseModel):
     model_config = ConfigDict(json_schema_serialization_defaults_required=True)
 
 
+# "uncertain_holes" is only in results stored before pipeline 2.0.0.
 QcFlag = Literal["unvalidated_input", "many_unsure", "holes_removed", "uncertain_holes"]
 SliceErrorCode = Literal[
     "unsupported_file", "file_too_large", "duplicate", "unreadable_image", "analysis_failed", "engine_stopped"
@@ -27,15 +28,20 @@ class Layer(StrEnum):
     corrected = "corrected"
     tissue = "tissue"
     holes_removed = "holes_removed"
-    holes_uncertain = "holes_uncertain"
-    filled = "filled"
+    non_muscle = "non_muscle"
     a_dead = "a_dead"
+    a_border = "a_border"
     a_unsure = "a_unsure"
     a_probability = "a_probability"
     b_dead = "b_dead"
+    b_border = "b_border"
     b_unsure = "b_unsure"
     b_probability = "b_probability"
     c_dead = "c_dead"
+    c_paleness = "c_paleness"
+    # Only in results stored before pipeline 2.0.0:
+    holes_uncertain = "holes_uncertain"
+    filled = "filled"
     c_borderline = "c_borderline"
     c_stain_missing = "c_stain_missing"
 
@@ -48,22 +54,23 @@ class Health(Model):
 
 
 class ModelFile(Model):
-    file: str = Field(description="Path inside engine/models/, e.g. kmeans_rf/kmeans_rf.joblib")
+    file: str = Field(description="Path inside engine/models/, e.g. unet/unet.onnx")
     version: str
     sha256: str
 
 
 MethodKey = Literal["a", "b", "c"]
+HeadlineKey = Literal["a", "b"]  # the colour rule is only shown for comparison, so it never leads a report
 
 
 class MethodInfo(Model):
     key: MethodKey
-    name: str = Field(description='Label to show, e.g. "Method A: K-Means + RF"')
+    name: str = Field(description='Label to show, e.g. "Method A: U-Net"')
     kind: Literal["machine_learning", "colour_rule"] = Field(
-        description="Methods A and B learn from the photos (compared side by side); Method C is a colour rule"
+        description="Methods A and B learned from AI-assisted tracings; Method C is a colour rule, shown as the score to beat"
     )
     dead_rule: str
-    unsure_rule: str = Field(description="Methods A and B: unsure tissue; Method C: borderline tissue")
+    unsure_rule: str = Field(description="What the method reports besides dead: border and unsure tissue")
     range_shown: bool = Field(description="Whether reports show this method's range (PLAN.md §2g)")
 
 
@@ -92,47 +99,45 @@ class EngineInfo(Model):
 
 
 class TissueResult(Model):
-    tissue_px: int = Field(description="Shared tissue (Method A's), real holes removed, uncertain holes kept")
+    tissue_px: int = Field(description="Muscle: living, dead and border tissue found by Method A")
     tissue_mm2: float | None
-    holes_removed_px: int
-    holes_uncertain_px: int
-    filled_px: int = Field(description="Enclosed gaps filled in as tissue (glare, very pale tissue)")
+    holes_removed_px: int = Field(description="Gaps enclosed by the tissue (chambers, tears), not counted")
+    non_muscle_px: int = Field(default=0, description="Fat, vessels and connective tissue, not counted")
+    holes_uncertain_px: int = Field(default=0, description="Only in results stored before pipeline 2.0.0")
+    filled_px: int = Field(default=0, description="Only in results stored before pipeline 2.0.0")
 
 
 class PctRange(Model):
-    low_pct: float | None
-    high_pct: float | None
-    shown: bool = Field(
-        description="Show this range in reports. Method C shows its range; Methods A and B hide theirs (PLAN.md §2g)"
-    )
+    low_pct: float | None = Field(description="Methods A and B: dead tissue alone")
+    high_pct: float | None = Field(description="Methods A and B: dead and border tissue together")
+    shown: bool = Field(description="Show this range in reports. Method C marks no border, so it has no range")
 
 
-class MethodAResult(Model):
-    dead_pct: float | None = Field(description="Dead share of the shared tissue: p >= 0.5")
+class LearnedResult(Model):
+    """Method A or B."""
+
+    dead_pct: float | None = Field(description="Dead share of the muscle: living + dead + border")
     dead_px: int
     dead_mg: float | None = Field(description="dead_pct x slice weight; null without a weight")
-    unsure_pct: float | None = Field(description="0.35 < p < 0.65")
-    many_unsure: bool = Field(description="More than 15% of the tissue is unsure")
+    border_pct: float | None = Field(
+        default=None, description="Tissue between dead and living, reported beside dead_pct and never inside it"
+    )
+    border_px: int | None = None
+    muscle_px: int | None = Field(default=None, description="The method's own muscle: what its percentages are of")
+    unsure_pct: float | None = Field(description="Muscle whose most likely class has a probability under 0.6")
+    many_unsure: bool = Field(description="More than 15% of the muscle is unsure")
     range: PctRange
 
 
-class MethodBResult(Model):
-    dead_pct: float | None = Field(description="Dead share of the shared tissue: p >= 0.5 (DBSCAN + RF forest)")
-    dead_px: int
-    dead_mg: float | None = Field(description="dead_pct x slice weight; null without a weight")
-    unsure_pct: float | None = Field(description="0.35 < p < 0.65")
-    many_unsure: bool = Field(description="More than 15% of the tissue is unsure")
-    range: PctRange
+class RuleResult(Model):
+    """Method C."""
 
-
-class MethodCResult(Model):
-    dead_pct: float | None = Field(
-        description="Dead share of the shared tissue: less than half the red stain of living muscle, leaning cream"
-    )
+    dead_pct: float | None = Field(description="Dead share of the muscle: little stain, leaning cream")
     dead_px: int
     dead_mg: float | None
-    borderline_pct: float | None = Field(description="Between 40% and 60% of the living stain")
-    borderline_px: int
+    muscle_px: int | None = Field(default=None, description="The method's own muscle: what its percentages are of")
+    borderline_pct: float | None = Field(default=None, description="Only in results stored before pipeline 2.0.0")
+    borderline_px: int | None = Field(default=None, description="Only in results stored before pipeline 2.0.0")
     range: PctRange
 
 
@@ -152,15 +157,14 @@ class SliceResult(Model):
     models: list[ModelFile]
     mock: bool
     tissue: TissueResult
-    method_a: MethodAResult
-    method_b: MethodBResult | None = Field(
+    method_a: LearnedResult
+    method_b: LearnedResult | None = Field(
         default=None,
-        description="Method B, DBSCAN + RF (pipeline 0.6.0 on); null for results stored by an earlier pipeline",
+        description="Null for results stored before pipeline 0.6.0",
     )
-    method_c: MethodCResult | None = Field(
+    method_c: RuleResult | None = Field(
         default=None,
-        description="Method C, the stain ratio (pipeline 0.5.0 on, where it was called Method B); null for results "
-        "stored by an earlier pipeline",
+        description="Null for results stored before pipeline 0.5.0",
     )
     qc_flags: list[QcFlag]
     layers: list[Layer]
@@ -223,24 +227,18 @@ class HeartSummaryRequest(Model):
     slices: list[HeartSliceRef] = Field(min_length=1)
 
 
-class HeartMethodA(Model):
+class HeartLearned(Model):
     dead_pct: float | None
     dead_mg: float | None
+    border_pct: float | None = None
     unsure_pct: float | None
     range: PctRange
 
 
-class HeartMethodB(Model):
+class HeartRule(Model):
     dead_pct: float | None
     dead_mg: float | None
-    unsure_pct: float | None
-    range: PctRange
-
-
-class HeartMethodC(Model):
-    dead_pct: float | None
-    dead_mg: float | None
-    borderline_pct: float | None
+    borderline_pct: float | None = Field(default=None, description="Only in results stored before pipeline 2.0.0")
     range: PctRange
 
 
@@ -255,12 +253,12 @@ class HeartSummary(Model):
     pipeline_version: str
     models_manifest_sha256: str | None
     mock: bool
-    method_a: HeartMethodA
-    method_b: HeartMethodB | None = Field(
-        default=None, description="Null when any slice was analysed before pipeline 0.6.0 (no DBSCAN + RF)"
+    method_a: HeartLearned
+    method_b: HeartLearned | None = Field(
+        default=None, description="Null when any slice was analysed before pipeline 0.6.0"
     )
-    method_c: HeartMethodC | None = Field(
-        default=None, description="Null when any slice was analysed before pipeline 0.5.0 (no stain ratio)"
+    method_c: HeartRule | None = Field(
+        default=None, description="Null when any slice was analysed before pipeline 0.5.0"
     )
 
 
@@ -315,7 +313,7 @@ class MethodsParagraph(Model):
     """A Methods paragraph for one method (PLAN.md §1d): what was done, with versions and model hashes."""
 
     method: MethodKey
-    name: str = Field(description='e.g. "Method B: DBSCAN + RF"')
+    name: str = Field(description='e.g. "Method B: boosted trees"')
     text: str = Field(description="English. For demo (--mock) results, a warning instead of a paragraph")
     mock: bool
 
@@ -355,8 +353,8 @@ class AppSettings(Model):
     """Settings screen (PLAN.md §9 screen 11). Kept by the engine, so every browser sees the same."""
 
     model_config = ConfigDict(extra="forbid")
-    headline_method: MethodKey = Field(
-        default="a", description="The method reports lead with. Default Method A (K-Means + RF) since pipeline 0.6.0"
+    headline_method: HeadlineKey = Field(
+        default="a", description="The method reports lead with. Default Method A, the U-Net"
     )
     theme: Literal["system", "light", "dark"] = "system"
     language: str = Field(default="en", pattern=r"^[a-z]{2,3}(-[A-Za-z0-9]{2,8})?$", description="App language")
@@ -388,6 +386,10 @@ class StudyHeart(Model):
     method_a_dead_pct: float | None
     method_b_dead_pct: float | None
     method_c_dead_pct: float | None
+    traced_dead_pct: float | None = Field(
+        default=None,
+        description="Dead share of the muscle in the AI-assisted tracings, the reference (not expert-checked)",
+    )
 
 
 class StudySet(Model):
