@@ -1,25 +1,24 @@
-"""Frozen model files (PLAN.md D5, §6).
+"""Frozen model files.
 
-The engine loads a model file only if `models/manifest.json` lists it and its SHA-256 matches, so
-the same input always gives the same number and every report can name the exact model used.
-All model files are in git, next to the manifest.
+The engine loads a model file only if `models/manifest.json` lists it and its SHA-256 matches, so the same input always
+gives the same number and every report can name the exact model used. The small files are in git. The U-Net is 98 MB, so
+git leaves it out: it is downloaded once from the address in the manifest and checked like the others.
+
+    uv run python -m ttc_pipeline.models      # download and check every model file now
 """
 
 import hashlib
 import json
-from dataclasses import dataclass
+import shutil
+import urllib.request
+import uuid
 from pathlib import Path
-
-import joblib
-import numpy as np
-import sklearn
-
-from .config import CFG
 
 MODELS_DIR = Path(__file__).resolve().parents[1] / "models"
 MANIFEST = "manifest.json"
-HOLE_MODEL_JSON = "holes/hole_model.json"
-HOLE_MODEL_JOBLIB = "holes/hole_model.joblib"
+UNET = "unet/unet.onnx"
+TREES = "trees/trees.joblib"
+RULE = "rule/rule.json"
 
 
 class ModelFileError(RuntimeError):
@@ -27,7 +26,8 @@ class ModelFileError(RuntimeError):
 
 
 def sha256_file(path) -> str:
-    return hashlib.sha256(Path(path).read_bytes()).hexdigest()
+    with open(path, "rb") as f:
+        return hashlib.file_digest(f, "sha256").hexdigest()
 
 
 def read_manifest(models_dir=MODELS_DIR) -> dict:
@@ -37,6 +37,19 @@ def read_manifest(models_dir=MODELS_DIR) -> dict:
     return json.loads(path.read_text())
 
 
+def _download(url: str, path: Path) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_name(f".{path.name}-{uuid.uuid4().hex}")
+    try:
+        with urllib.request.urlopen(url, timeout=60) as src, open(tmp, "wb") as out:
+            shutil.copyfileobj(src, out)
+        tmp.replace(path)
+    except OSError as e:
+        raise ModelFileError(f"Could not download models/{path.name} from {url}: {e}") from e
+    finally:
+        tmp.unlink(missing_ok=True)
+
+
 def verified_path(rel, models_dir=MODELS_DIR) -> Path:
     """The path of a model file, after checking it against the manifest. Raises ModelFileError otherwise."""
     entry = read_manifest(models_dir)["files"].get(rel)
@@ -44,7 +57,9 @@ def verified_path(rel, models_dir=MODELS_DIR) -> Path:
         raise ModelFileError(f"models/{rel} is not listed in models/{MANIFEST}")
     path = Path(models_dir) / rel
     if not path.exists():
-        raise ModelFileError(f"models/{rel} is missing. It is in git: git checkout -- engine/models/{rel}")
+        if "url" not in entry:
+            raise ModelFileError(f"models/{rel} is missing. It is in git: git checkout -- engine/models/{rel}")
+        _download(entry["url"], path)
     actual = sha256_file(path)
     if actual != entry["sha256"]:
         raise ModelFileError(
@@ -54,32 +69,6 @@ def verified_path(rel, models_dir=MODELS_DIR) -> Path:
     return path
 
 
-@dataclass(frozen=True)
-class HoleModel:
-    """The shared hole model: scores a hole candidate from 0 (crease) to 1 (hole)."""
-
-    pipeline: object  # fitted scikit-learn Pipeline(StandardScaler, LogisticRegression)
-    features: list[str]
-    cut: float  # at or above: a hole, removed from the tissue
-    uncertain_from: float  # from here up to the cut: uncertain, kept as tissue
-    info: dict  # the contents of hole_model.json
-
-    def score(self, cands) -> np.ndarray:
-        return self.pipeline.predict_proba(cands[self.features].values)[:, 1]
-
-    @property
-    def version(self) -> str:
-        return self.info["model_version"]
-
-    @classmethod
-    def load(cls, models_dir=MODELS_DIR) -> HoleModel:
-        info = json.loads(verified_path(HOLE_MODEL_JSON, models_dir).read_text())
-        if info["sklearn_version"] != sklearn.__version__:
-            raise ModelFileError(
-                f"The hole model was saved with scikit-learn {info['sklearn_version']}, "
-                f"but the engine runs {sklearn.__version__}. Use the pinned environment (uv sync --locked)."
-            )
-        if info["candidate_settings"] != CFG["holes"]:
-            raise ModelFileError("The hole model was trained with different candidate settings than CFG['holes'].")
-        pipeline = joblib.load(verified_path(HOLE_MODEL_JOBLIB, models_dir))
-        return cls(pipeline, list(info["features"]), float(info["cut"]), float(info["uncertain_from"]), info)
+if __name__ == "__main__":
+    for rel in read_manifest()["files"]:
+        print(verified_path(rel))

@@ -10,12 +10,15 @@ import stat
 
 import numpy as np
 import pytest
-from apiutil import AUTH, UI, make_client, scan, upload, wait
+from apiutil import AUTH, TOKEN, UI, make_client, scan, upload, wait
+from fastapi.testclient import TestClient
 from PIL import Image
 
 from cardia_api.__main__ import write_engine_file
 from cardia_api.openapi import main as openapi_main
 from cardia_api.schemas import Layer
+
+V1_LAYERS = ("holes_uncertain", "filled", "c_borderline", "c_stain_missing")
 
 
 @pytest.fixture(scope="module")
@@ -53,7 +56,7 @@ def test_every_other_route_needs_the_token(client):
     assert client.post("/api/v1/jobs", files=[("files", ("a.tif", scan()))]).status_code == 401
     info = client.get("/api/v1/engine", headers=AUTH).json()
     assert [m["key"] for m in info["methods"]] == ["a", "b", "c"]
-    assert {m["key"]: m["range_shown"] for m in info["methods"]} == {"a": False, "b": False, "c": True}
+    assert {m["key"]: m["range_shown"] for m in info["methods"]} == {"a": True, "b": True, "c": False}
     assert {m["key"]: m["kind"] for m in info["methods"]} == {
         "a": "machine_learning",
         "b": "machine_learning",
@@ -94,9 +97,13 @@ def test_a_job_analyses_every_slice(client, heart_206):
     assert all(10 < s[f"method_{m}"]["dead_pct"] < 60 for m in "abc")
     assert s["method_a"]["dead_mg"] == pytest.approx(s["method_a"]["dead_pct"] / 100 * 89.0)
     assert s["method_b"]["dead_mg"] == pytest.approx(s["method_b"]["dead_pct"] / 100 * 89.0)
-    assert [s[f"method_{m}"]["range"]["shown"] for m in "abc"] == [False, False, True]
-    assert s["qc_flags"] == [] and s["layers"] == [layer.value for layer in Layer]
-    assert client.get(f"/api/v1/slices/{c['slice_id']}", headers=AUTH).json()["qc_flags"] == ["unvalidated_input"]
+    assert [s[f"method_{m}"]["range"]["shown"] for m in "abc"] == [True, True, False]
+    assert s["method_a"]["range"]["high_pct"] == pytest.approx(s["method_a"]["dead_pct"] + s["method_a"]["border_pct"])
+    assert s["qc_flags"] == ["holes_removed"] and s["layers"] == [k.value for k in Layer if k not in V1_LAYERS]
+    assert client.get(f"/api/v1/slices/{c['slice_id']}", headers=AUTH).json()["qc_flags"] == [
+        "unvalidated_input",
+        "holes_removed",
+    ]
     listed = {r["slice_id"] for r in client.get("/api/v1/slices", headers=AUTH).json()}
     assert {a["slice_id"], b["slice_id"], c["slice_id"]} <= listed
 
@@ -105,6 +112,9 @@ def test_layers_are_pngs_the_ui_can_overlay(client, heart_206):
     sid = heart_206["slices"][0]["slice_id"]
     expected_mode = {"photo": "RGB", "mask": "LA", "heatmap": "RGBA"}
     for layer in client.get("/api/v1/engine", headers=AUTH).json()["layers"]:
+        if layer["key"] in V1_LAYERS:
+            assert client.get(f"/api/v1/slices/{sid}/layers/{layer['key']}", headers=AUTH).status_code == 404
+            continue
         r = client.get(f"/api/v1/slices/{sid}/layers/{layer['key']}", headers=AUTH)
         assert r.status_code == 200 and r.headers["content-type"] == "image/png"
         assert "immutable" in r.headers["cache-control"]
@@ -161,7 +171,7 @@ def test_heart_numbers_come_from_the_slices(client, heart_206):
     for m in "bc":
         want = (sa[f"method_{m}"]["dead_pct"] * 89 + sb[f"method_{m}"]["dead_pct"] * 95.5) / (89 + 95.5)
         assert h[f"method_{m}"]["dead_pct"] == pytest.approx(want)
-    assert h["total_weight_mg"] == 184.5 and h["method_c"]["range"]["shown"] is True
+    assert h["total_weight_mg"] == 184.5 and h["method_c"]["range"]["shown"] is False
 
     typed = {"slices": [{"slice_id": a, "weight_mg": 100}, {"slice_id": b}]}
     assert client.post("/api/v1/hearts/summary", headers=AUTH, json=typed).json()["total_weight_mg"] == 195.5
@@ -243,6 +253,9 @@ def test_results_stored_by_pipeline_0_5_show_the_stain_ratio_as_method_c(tmp_pat
         for sid in ids:  # make them look like results of pipeline 0.5.0
             folder = tmp_path / "slices" / sid
             r = json.loads((folder / "result.json").read_text())
+            r["method_c"] |= {"borderline_pct": 5.0, "borderline_px": 100}
+            for name in ("c_borderline", "c_stain_missing"):
+                (folder / f"{name}.png").write_bytes((folder / "c_dead.png").read_bytes())
             stain[sid] = r["method_c"]
             r["method_b"] = r.pop("method_c")
             for new, old in (
@@ -273,3 +286,35 @@ def test_results_stored_by_pipeline_0_5_show_the_stain_ratio_as_method_c(tmp_pat
         assert heart["summary"]["method_b"] is None and heart["summary"]["method_c"]["dead_pct"] is not None
         methods = c.get(f"/api/v1/hearts/{key}/methods", headers=AUTH).json()
         assert [m["method"] for m in methods] == ["a", "c"]
+
+
+def test_scans_measured_by_cardia_v1_are_measured_again(tmp_path, monkeypatch):
+    """After the upgrade to pipeline 2, a library scan is analysed again from its stored image; the new result takes the
+    old one's place in the heart and keeps the typed weight."""
+    import json
+
+    from cardia_api import app as app_module
+
+    with make_client(tmp_path) as c:
+        job = wait(c, upload(c, [("403IS90mg.tif", scan(seed=45)), ("403IS100mg.tif", scan(seed=46))])["job_id"])
+        key, ids = job["slices"][0]["heart_key"], [s["slice_id"] for s in job["slices"]]
+        body = {"slices": [{"slice_id": ids[1]}, {"slice_id": ids[0], "weight_mg": 77}]}
+        assert c.patch(f"/api/v1/hearts/{key}", headers=AUTH, json=body).status_code == 200
+    for sid in ids:
+        p = tmp_path / "slices" / sid / "result.json"
+        p.write_text(json.dumps(json.loads(p.read_text()) | {"pipeline_version": "0.7.0", "mock": False}))
+    submitted = []
+    monkeypatch.setattr(
+        app_module.JobManager, "submit", lambda self, entries, source="upload": submitted.extend(entries)
+    )
+    monkeypatch.setattr(app_module.JobManager, "start", lambda self: None)
+    monkeypatch.setattr(app_module.JobManager, "stop", lambda self: None)
+    from cardia_api.settings import Settings
+
+    with TestClient(app_module.create_app(Settings(data_dir=tmp_path, token=TOKEN, allowed_hosts=("testserver",)))):
+        pass
+    assert [(e.file_name, e.heart_id, e.typed_weight_mg) for e in submitted] == [
+        ("403IS100mg.tif", "403", None),
+        ("403IS90mg.tif", "403", 77),
+    ]
+    assert not {e.slice_id for e in submitted} & set(ids)

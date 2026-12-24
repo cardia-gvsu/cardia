@@ -4,13 +4,13 @@ import math
 
 import pytest
 
-from ttc_pipeline.heart import A_COLUMNS, B_COLUMNS, C_COLUMNS, heart_numbers
+from ttc_pipeline.heart import COLUMNS, heart_numbers
 
 
 def slice_row(weight, tissue, a_dead, b_dead):
     row = {"weight_mg": weight, "tissue_px": tissue}
-    row |= {c: a_dead for c in A_COLUMNS} | {c: b_dead for c in B_COLUMNS} | {c: b_dead + 1 for c in C_COLUMNS}
-    return row
+    value = {"a": a_dead, "b": b_dead, "c": b_dead + 1}
+    return row | {c: value[c[0]] for c in COLUMNS}
 
 
 def test_slices_are_weighted_by_slice_weight():
@@ -30,7 +30,7 @@ def test_a_missing_weight_switches_every_slice_to_its_tissue_area():
     assert h.weighting == "tissue_area" and h.flags == ("weights_missing",)
     assert h.total_weight_mg is None and h.a_dead_mg is None and h.b_dead_mg is None and h.c_dead_mg is None
     assert h.pct["a_dead_pct"] == pytest.approx((10 * 1000 + 30 * 3000) / 4000)
-    assert h.pct["b_dead_pct"] == pytest.approx((20 * 1000 + 40 * 3000) / 4000)  # the same shared tissue
+    assert h.pct["b_dead_pct"] == pytest.approx((20 * 1000 + 40 * 3000) / 4000)
 
 
 def test_a_slice_without_tissue_is_left_out():

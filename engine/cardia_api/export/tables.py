@@ -2,7 +2,7 @@
 
 Numbers always use "." as the decimal mark and no thousands separator, whatever the computer's language
 (PLAN.md §4), so the files open the same in Excel, Prism, R and Python. Missing values are empty cells.
-A method's range is exported only where reports show it (PLAN.md §2g: for now Method B's only).
+`a_low_pct` to `a_high_pct` runs from dead tissue alone to dead and border tissue together.
 """
 
 import csv
@@ -56,16 +56,16 @@ SLICE_COLUMNS = (
         "tissue_px",
         "tissue_mm2",
         "holes_removed_px",
-        "holes_uncertain_px",
-        "filled_px",
+        "non_muscle_px",
         "a_dead_pct",
         "a_dead_mg",
+        "a_border_pct",
         "a_unsure_pct",
     ]
     + _range_columns("a")
-    + ["b_dead_pct", "b_dead_mg", "b_unsure_pct"]
+    + ["b_dead_pct", "b_dead_mg", "b_border_pct", "b_unsure_pct"]
     + _range_columns("b")
-    + ["c_dead_pct", "c_dead_mg", "c_borderline_pct"]
+    + ["c_dead_pct", "c_dead_mg"]
     + _range_columns("c")
     + [
         "qc_flags",
@@ -102,23 +102,21 @@ def slice_rows(heart: dict, results: dict[str, dict]) -> list[dict]:
                 "tissue_px": t["tissue_px"],
                 "tissue_mm2": t["tissue_mm2"],
                 "holes_removed_px": t["holes_removed_px"],
-                "holes_uncertain_px": t["holes_uncertain_px"],
-                "filled_px": t["filled_px"],
+                "non_muscle_px": t.get("non_muscle_px"),
                 "a_dead_pct": a["dead_pct"],
                 "a_dead_mg": _dead_mg(a["dead_pct"], weight),
+                "a_border_pct": a.get("border_pct"),
                 "a_unsure_pct": a["unsure_pct"],
                 "a_low_pct": a["range"]["low_pct"],
                 "a_high_pct": a["range"]["high_pct"],
                 "b_dead_pct": b.get("dead_pct"),
                 "b_dead_mg": _dead_mg(b.get("dead_pct"), weight),
+                "b_border_pct": b.get("border_pct"),
                 "b_unsure_pct": b.get("unsure_pct"),
                 "b_low_pct": (b.get("range") or {}).get("low_pct"),
                 "b_high_pct": (b.get("range") or {}).get("high_pct"),
                 "c_dead_pct": c.get("dead_pct"),
                 "c_dead_mg": _dead_mg(c.get("dead_pct"), weight),
-                "c_borderline_pct": c.get("borderline_pct"),
-                "c_low_pct": (c.get("range") or {}).get("low_pct"),
-                "c_high_pct": (c.get("range") or {}).get("high_pct"),
                 "qc_flags": r["qc_flags"],
                 "dpi": "x".join(_num(v) for v in dpi) if dpi else None,
                 "pipeline_version": r["pipeline_version"],
@@ -152,12 +150,13 @@ HEART_COLUMNS = (
         "flags",
         "a_dead_pct",
         "a_dead_mg",
+        "a_border_pct",
         "a_unsure_pct",
     ]
     + _range_columns("a")
-    + ["b_dead_pct", "b_dead_mg", "b_unsure_pct"]
+    + ["b_dead_pct", "b_dead_mg", "b_border_pct", "b_unsure_pct"]
     + _range_columns("b")
-    + ["c_dead_pct", "c_dead_mg", "c_borderline_pct"]
+    + ["c_dead_pct", "c_dead_mg"]
     + _range_columns("c")
     + ["pipeline_version", "models_manifest_sha256", "demo_data", "notes", "heart_key"]
 )
@@ -182,19 +181,18 @@ def heart_row(heart: dict) -> dict:
         "flags": s.get("flags") if s else ["mixed_versions"] if heart["slices"] else [],
         "a_dead_pct": a.get("dead_pct"),
         "a_dead_mg": a.get("dead_mg"),
+        "a_border_pct": a.get("border_pct"),
         "a_unsure_pct": a.get("unsure_pct"),
         "a_low_pct": (a.get("range") or {}).get("low_pct"),
         "a_high_pct": (a.get("range") or {}).get("high_pct"),
         "b_dead_pct": b.get("dead_pct"),
         "b_dead_mg": b.get("dead_mg"),
+        "b_border_pct": b.get("border_pct"),
         "b_unsure_pct": b.get("unsure_pct"),
         "b_low_pct": (b.get("range") or {}).get("low_pct"),
         "b_high_pct": (b.get("range") or {}).get("high_pct"),
         "c_dead_pct": c.get("dead_pct"),
         "c_dead_mg": c.get("dead_mg"),
-        "c_borderline_pct": c.get("borderline_pct"),
-        "c_low_pct": (c.get("range") or {}).get("low_pct"),
-        "c_high_pct": (c.get("range") or {}).get("high_pct"),
         "pipeline_version": s.get("pipeline_version"),
         "models_manifest_sha256": s.get("models_manifest_sha256"),
         "demo_data": s.get("mock") if s else None,

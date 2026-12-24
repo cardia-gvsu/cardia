@@ -6,6 +6,8 @@ import cv2
 import numpy as np
 from PIL import Image
 
+from ttc_pipeline import SliceAnalysis
+
 from .schemas import Layer
 
 
@@ -26,24 +28,13 @@ def heatmap_png(p: np.ndarray, tissue: np.ndarray, path: Path) -> None:
     _save(np.dstack([rgb, tissue.astype(np.uint8) * 255]), path)
 
 
-def write_layers(
-    out_dir: Path,
-    rgb: np.ndarray,
-    corrected: np.ndarray,
-    masks: dict,
-    p_a: np.ndarray,
-    p_b: np.ndarray,
-    missing: np.ndarray,
-) -> list[str]:
-    """Write every layer of one slice into `out_dir`; returns their keys in Layer order.
-
-    `p_a`, `p_b`: Methods A's and B's probability of dead; `missing`: Method C's share of the living stain
-    missing (0-1)."""
+def write_layers(out_dir: Path, rgb: np.ndarray, sa: SliceAnalysis) -> list[str]:
+    """Write every layer of one slice into `out_dir`; returns their keys in Layer order."""
+    masks = sa.masks()
     _save(np.ascontiguousarray(rgb), out_dir / f"{Layer.original}.png")
-    _save(np.ascontiguousarray(corrected), out_dir / f"{Layer.corrected}.png")
+    _save(np.ascontiguousarray(sa.corrected), out_dir / f"{Layer.corrected}.png")
     for key, mask in masks.items():
         mask_png(mask, out_dir / f"{Layer(key)}.png")
-    heatmap_png(p_a, masks["tissue"], out_dir / f"{Layer.a_probability}.png")
-    heatmap_png(p_b, masks["tissue"], out_dir / f"{Layer.b_probability}.png")
-    heatmap_png(missing, masks["tissue"], out_dir / f"{Layer.c_stain_missing}.png")
-    return [layer.value for layer in Layer]
+    for key, method in ((Layer.a_probability, sa.a), (Layer.b_probability, sa.b), (Layer.c_paleness, sa.c)):
+        heatmap_png(method.heat, masks["tissue"], out_dir / f"{key}.png")
+    return [layer.value for layer in Layer if (out_dir / f"{layer}.png").exists()]

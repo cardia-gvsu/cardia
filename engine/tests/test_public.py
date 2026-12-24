@@ -39,7 +39,7 @@ def test_backup_and_restore_are_off(client):
 
 def test_a_visitor_cannot_change_what_everyone_sees(client):
     before = client.get("/api/v1/settings").json()
-    r = client.put("/api/v1/settings", json=before | {"headline_method": "c", "theme": "dark"})
+    r = client.put("/api/v1/settings", json=before | {"headline_method": "b", "theme": "dark"})
     assert r.status_code == 403
     assert client.get("/api/v1/settings").json() == before
     assert client.put("/api/v1/learn-progress", json={"progress": {"days": ["2026-12-22"]}}).status_code == 403
@@ -48,7 +48,7 @@ def test_a_visitor_cannot_change_what_everyone_sees(client):
 
 def test_settings_a_visitor_saved_before_are_ignored(client):
     library = client.app.state.library
-    library.set_settings({"headline_method": "c", "theme": "dark", "methods": "a=kmeans_rf b=dbscan_rf c=stain_ratio"})
+    library.set_settings({"headline_method": "b", "theme": "dark", "methods": "a=unet b=trees c=rule"})
     s = client.get("/api/v1/settings").json()
     assert (s["headline_method"], s["theme"]) == ("a", "system")
 

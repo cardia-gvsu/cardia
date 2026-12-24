@@ -48,9 +48,9 @@ The engine refuses requests whose `Origin` is not an allowed UI origin (403) and
 | Watch folder | `GET /api/v1/watch` | Set `watch_folder` (absolute path) and `watch_enabled` in the settings. New scans saved there are imported within seconds as `source: "watch_folder"` jobs; files already there when the folder is chosen are not |
 | All results | `GET /api/v1/slices` | Every stored slice result, newest first. Jobs are kept only until the engine stops; results and the library stay on disk |
 | Methods paragraph | `GET /api/v1/hearts/{heart_key}/methods` | One English paragraph per method, the headline method first, with the pipeline version, model versions and SHA-256s, and the cut-offs. Demo (`--mock`) results get a warning instead. `409` when the slices come from different pipeline versions |
-| CSV | `GET /api/v1/hearts/{heart_key}/slices.csv`, `GET /api/v1/hearts.csv?q=&group=&tag=&favourite=` | One row per slice of a heart; one row per library heart. Decimal point `.` always, empty cell for no value; only the ranges reports show (Methods B and C) |
+| CSV | `GET /api/v1/hearts/{heart_key}/slices.csv`, `GET /api/v1/hearts.csv?q=&group=&tag=&favourite=` | One row per slice of a heart; one row per library heart. Decimal point `.` always, empty cell for no value; only the ranges reports show (Methods A and B) |
 | ZIP bundle | `GET /api/v1/hearts/{heart_key}/export.zip` | The original scans, every slice's `result.json` and layer PNGs, `heart.json`, both CSVs, `methods.txt`, `settings.json` and `manifest.json` (versions, model hashes, and the SHA-256 of every file in the bundle) |
-| Study set | `GET /api/v1/study-set` | The hearts the pipeline was checked on (from `reference/golden`), each with both methods' %, plus the pipeline version and model hash they were measured with. A report compares a heart with them only when those match. `404` in a build without the reference folder |
+| Study set | `GET /api/v1/study-set` | The hearts the pipeline was checked on (from `reference/golden`), each with every method's %, plus the pipeline version and model hash they were measured with. A report compares a heart with them only when those match. `404` in a build without the reference folder |
 | Demo heart | `GET /api/v1/demo`, `GET /api/v1/demo/{name}` | Heart 206 from the study set (four real TTC scans), for the walkthrough: the list, then each scan byte for byte as `image/tiff`. The app imports them like any other scan. `404` in a build without the `data/` folder |
 | Backup | `GET /api/v1/library/backup.zip` | The whole library in one ZIP: `library.sqlite3` (a consistent snapshot), every scan in `images/`, every slice folder in `slices/`, and `manifest.json` with the SHA-256 and size of each file. Never the engine's token |
 | Restore | `POST /api/v1/library/restore` (multipart, field `backup`) | Adds a backup's hearts; never overwrites. Hearts already here (by key) are skipped, as are slices already filed in another heart; images and slice folders are copied only when missing; settings stay. Every file is checked against the manifest first, and a damaged or foreign file is refused (`400`) before anything changes. Returns a `RestoreReport` |
@@ -75,17 +75,18 @@ Uploading a scan that was already analysed returns the stored result at once (`c
 ## Numbers
 
 * Percentages are 0–100; `null` means the method found no tissue. mm² values are `null` when the image has no DPI; mg values are `null` without a weight.
-* Three methods (API 0.8.0, pipeline 0.6.0; PLAN.md D13). `GET /api/v1/engine` lists them with a `kind`: **Method A** "K-Means + RF" and **Method B** "DBSCAN + RF" are `machine_learning` (the same 22 pixel features and forest recipe, taught by different clustering) and are shown side by side; **Method C** "stain ratio" is a `colour_rule` and is shown apart. Method A is the default headline method.
-* `method_a`, `method_b` and `method_c` each carry `range.shown`. **Show a range only when `shown` is true.** Only Method C shows its range (PLAN.md §2g, §2i).
-* `method_b` and `method_c` may be `null` on stored results: pipeline 0.5.x stored the stain ratio as `method_b`, so its results show it as `method_c` (layers `c_dead`, `c_borderline`, `c_stain_missing`) with `method_b` null; pipelines 0.3.0 and 0.4.0 stored the retired a\* cut, so both are null. A heart summary's `method_b` or `method_c` is `null` when any of its slices lacks it. To get every method, move the heart to the trash and import its scans again (otherwise the new slices join the old heart, and a heart with mixed pipeline versions has no summary).
-* A headline method saved before API 0.8.0 meant another method under the same letter, so it falls back to Method A.
-* `qc_flags`: `unvalidated_input` (not a TIFF), `many_unsure` (Method A: > 15% unsure), `holes_removed`, `uncertain_holes`.
+* Three methods (API 0.9.0, pipeline 2.0.0; PLAN.md §14). `GET /api/v1/engine` lists them with a `kind`: **Method A** "U-Net" (the default headline) and **Method B** "boosted trees" are `machine_learning`; **Method C** "colour rule" is a `colour_rule`, shown apart as a check. `headline_method` accepts `a` or `b` only.
+* Percentages are shares of each method's own muscle (`muscle_px`: living + dead + border). `border_pct` is beside `dead_pct`, never inside it.
+* Each method carries `range.shown`. **Show a range only when `shown` is true.** It runs from dead alone to dead and border together (A and B). Method C marks no border, so it has none.
+* **Version 1 results** (`pipeline_version` starting with `0.`) came from different methods under the same letters. When the engine starts it measures them again from the stored scans; one whose scan is gone still opens, with `border_*` and `muscle_px` null and its old layers (`holes_uncertain`, `filled`, `c_borderline`, `c_stain_missing`). `method_b` and `method_c` may be null there. A heart with mixed pipeline versions has no summary.
+* A headline method saved before API 0.9.0 meant another method under the same letter, so it falls back to Method A.
+* `qc_flags`: `unvalidated_input` (not a TIFF, or over 600,000 pixels), `many_unsure` (Method A: > 15% of the muscle unsure), `holes_removed`; `uncertain_holes` only on version 1 results.
 * A heart summary's `weighting` is `slice_weight`, or `tissue_area` when any weight is missing. The `weights_missing` flag marks the second case. `mixed_heart_ids` means the slices came from different heart IDs.
 * Every result names the `pipeline_version`, the model files with their SHA-256, and the image's SHA-256. Show them in reports and exports (PLAN.md §1e).
 
 ## Layers
 
-`GET /api/v1/engine` lists the 13 layers with a title, a description and a `kind`:
+`GET /api/v1/engine` lists the layers with a title, a description and a `kind`:
 
 | kind | PNG | How to show it |
 |---|---|---|
@@ -119,4 +120,4 @@ Edit `schemas.py` / `app.py`, then run `uv run python -m cardia_api.openapi` to 
 | `watch.py` | The watch folder |
 | `mock.py` | Fake analysis for `--mock` |
 
-`tests/test_api_golden.py` runs the 30 study scans through the API and checks every number and mask against the golden set (it needs the data, the models and the golden set, so it skips in CI).
+`tests/test_api_golden.py` runs the 30 study scans through the API and checks every number and mask against the golden set (it needs the U-Net's file, which it downloads once).

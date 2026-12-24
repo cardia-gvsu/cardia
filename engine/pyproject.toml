@@ -1,18 +1,16 @@
 [project]
 name = "cardia-engine"
 version = "0.0.0"
-description = "Cardia's TTC infarct analysis engine (shared front end, Method A K-Means + RF, Method B a* cut), served to the web app by a local API"
+description = "Cardia's TTC infarct analysis engine (U-Net, boosted trees and a colour rule), served to the web app by a local API"
 requires-python = "==3.14.*"
-# Pinned to the environment the reference notebook ran in (PLAN.md §6). numpy and OpenCV
-# match the notebook exactly. The notebook did not record the versions of the other
-# libraries; uv.lock fixes them, and the model files record the scikit-learn version used.
+# Pinned, because another version can change a result. scikit-learn must match the version the trees were saved
+# with (ml/pyproject.toml).
 dependencies = [
     "numpy==2.5.5",
     "opencv-python-headless==5.1.0.95",
-    "scikit-learn==1.9.1",
-    "scikit-image==0.26.0",
+    "onnxruntime==1.32.0",
+    "scikit-learn==1.10.0",
     "scipy==1.18.1",
-    "pandas==3.1.1",
     "pillow==13.0.0",
     "joblib==1.6.0",
     # The local API (cardia_api/, milestone 1). Not part of the analysis, so these never change a result.
@@ -22,7 +20,7 @@ dependencies = [
 ]
 
 [dependency-groups]
-dev = ["pytest", "ruff", "matplotlib", "nbformat", "httpx2==2.16.0"]
+dev = ["pytest", "ruff", "httpx2==2.16.0"]
 # The desktop phase adds a PyInstaller group.
 
 [tool.uv]
@@ -32,7 +30,7 @@ constraint-dependencies = ["pydantic<2.14.4", "annotated-doc<0.0.7"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-pythonpath = ["."]
+pythonpath = [".", "tests"]
 
 [tool.ruff]
 line-length = 120

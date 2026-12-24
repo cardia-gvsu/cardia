@@ -13,25 +13,12 @@ from functools import cache
 from pathlib import Path
 
 from ttc_pipeline import heart_numbers
+from ttc_pipeline.heart import COLUMNS
 
 from .schemas import StudyHeart, StudySet
 
 GOLDEN = Path(__file__).resolve().parents[2] / "reference" / "golden"
-NUMBERS = (
-    "tissue_px",
-    "a_dead_pct",
-    "a_unsure_pct",
-    "a_low_pct",
-    "a_high_pct",
-    "b_dead_pct",
-    "b_unsure_pct",
-    "b_low_pct",
-    "b_high_pct",
-    "c_dead_pct",
-    "c_borderline_pct",
-    "c_low_pct",
-    "c_high_pct",
-)
+NUMBERS = ("tissue_px", *COLUMNS)
 
 
 def _number(text: str) -> float:

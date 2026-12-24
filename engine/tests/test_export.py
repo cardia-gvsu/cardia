@@ -13,7 +13,7 @@ from apiutil import AUTH, make_client, scan, upload, wait
 from cardia_api.catalog import RANGE_SHOWN
 from cardia_api.export import methods_paragraphs, safe_name
 from cardia_api.export.tables import HEART_COLUMNS, SLICE_COLUMNS
-from ttc_pipeline.method_c import StainRatioModel
+from ttc_pipeline import ColourRule
 
 
 @pytest.fixture(scope="module")
@@ -83,68 +83,35 @@ def test_methods_for_demo_results_say_so(client, heart):
     assert all(p["mock"] and "demo mode" in p["text"] for p in paragraphs)
 
 
-def test_methods_text_names_versions_and_cut_offs(heart):
-    """On results that look real: the paragraph carries the pipeline version, model hashes and cut-offs."""
-    cut = {"fraction_of_living_stain": 0.5, "s": 0.3094, "tint": 35.48}
-    stain = StainRatioModel.from_info(
-        {
-            "model_version": "1.0.0",
-            "sigma": 2.0,
-            "edge_px": 17,
-            "cuts": {"low": cut | {"s": 0.2692}, "dead": cut, "high": cut | {"s": 0.3495}},
-        }
-    )
+def test_methods_text_names_versions_and_cut_offs():
+    """On results that look real: the paragraph carries the pipeline version, model hashes, scores and cut-offs."""
+    rule = ColourRule.load()
     models = [
-        {"file": "kmeans_rf/kmeans_rf.joblib", "version": "1.0.0", "sha256": "1b4acf612822" + "0" * 52},
-        {"file": "dbscan_rf/dbscan_rf.joblib", "version": "1.0.0", "sha256": "db5cab0f0000" + "0" * 52},
-        {"file": "holes/hole_model.joblib", "version": "1.0.0", "sha256": "6a6e6b37fc09" + "0" * 52},
-        {"file": "stain_ratio/stain_ratio.json", "version": "1.0.0", "sha256": "5ca1ab1e0000" + "0" * 52},
+        {"file": "unet/unet.onnx", "version": "2.0.0", "sha256": "1b4acf612822" + "0" * 52},
+        {"file": "trees/trees.joblib", "version": "2.0.0", "sha256": "db5cab0f0000" + "0" * 52},
+        {"file": "rule/rule.json", "version": "2.0.0", "sha256": "5ca1ab1e0000" + "0" * 52},
     ]
     results = [{"mock": False, "models": models}] * 3
     summary = {
-        "pipeline_version": "0.6.0",
+        "pipeline_version": "2.0.0",
         "weighting": "tissue_area",
         "method_b": {"dead_pct": 40.0},
         "method_c": {"dead_pct": 50.0},
     }
-    a, b, c = methods_paragraphs(results, summary, "206", stain, headline="a")
+    a, b, c = methods_paragraphs(results, summary, "206", rule, headline="a")
     assert (a["method"], b["method"], c["method"]) == ("a", "b", "c")
-    assert "DBSCAN" in b["text"] and "db5cab0f0000" in b["text"] and "same 22 per-pixel features" in b["text"]
-    assert ("reported range" in b["text"]) == RANGE_SHOWN["b"]
-    assert "0.309" in c["text"] and "35.5" in c["text"] and "17 px" in c["text"] and "5ca1ab1e0000" in c["text"]
-    assert "half the red stain" in c["text"] and "40%" in c["text"] and "60%" in c["text"]
-    assert "without machine learning" in c["text"]
-    assert ("reported range" in c["text"]) == RANGE_SHOWN["c"]
+    assert "U-Net" in a["text"] and "1b4acf612822" in a["text"] and "1.8 percentage points" in a["text"]
+    assert "pipeline 2.0.0" in a["text"] and "3 short-axis slices" in a["text"]
+    assert "weighted by tissue area" in a["text"] and "reported range" in a["text"]
+    assert "boosted decision trees" in b["text"] and "db5cab0f0000" in b["text"]
+    assert "without machine learning" in c["text"] and "0.28" in c["text"] and "35°" in c["text"]
+    assert "5ca1ab1e0000" in c["text"] and "reported range" not in c["text"]
+    for p in (a, b, c):  # what the numbers rest on is always said
+        assert "not validated by an expert" in p["text"] and "not accuracy against an expert" in p["text"]
     # The headline comes first; a method the slices were analysed without gets no paragraph.
-    headline_c = methods_paragraphs(results, summary, "206", stain, headline="c")
-    assert [p["method"] for p in headline_c] == ["c", "a", "b"]
-    old = methods_paragraphs(results, {**summary, "method_b": None}, "206", stain, headline="b")
-    assert [p["method"] for p in old] == ["a", "c"]
-    older = methods_paragraphs(results, {**summary, "method_b": None, "method_c": None}, "206", stain, headline="b")
-    assert [p["method"] for p in older] == ["a"]
-    assert "pipeline 0.6.0" in a["text"] and "3 short-axis slices" in a["text"]
-    assert "1b4acf612822" in a["text"] and "6a6e6b37fc09" in a["text"]
-    assert "weighted by tissue area" in a["text"]
-    assert ("reported range" in a["text"]) == RANGE_SHOWN["a"]
-    assert not any(word in (a["text"] + b["text"] + c["text"]).lower() for word in ("claude", "ai-generated"))
-
-
-def test_methods_text_b_names_the_ensemble_for_model_2(heart):
-    """Model 2.0.0 results list ten member forests and dbscan_rf.json: the paragraph cites the ensemble."""
-    stain = StainRatioModel.from_info(
-        {"model_version": "1.0.0", "sigma": 2.0, "edge_px": 17,
-         "cuts": {k: {"fraction_of_living_stain": 0.5, "s": 0.3, "tint": 35.0} for k in ("low", "dead", "high")}}
-    )  # fmt: skip
-    models = [
-        {"file": f"dbscan_rf/dbscan_rf_seed{s}.joblib", "version": "2.0.0", "sha256": "0" * 64} for s in range(10)
-    ]
-    models.append({"file": "dbscan_rf/dbscan_rf.json", "version": "2.0.0", "sha256": "e75e3b1e0000" + "0" * 52})
-    results = [{"mock": False, "models": models}] * 3
-    summary = {"pipeline_version": "0.6.0", "weighting": "tissue_area", "method_b": {"dead_pct": 40.0},
-               "method_c": {"dead_pct": 50.0}}  # fmt: skip
-    _, b, _ = methods_paragraphs(results, summary, "206", stain, headline="a")
-    assert "average of 10 random forests" in b["text"] and "version 2.0.0" in b["text"] and "e75e3b1e0000" in b["text"]
-    assert "own random seed" in b["text"] and "same 22 per-pixel features" in b["text"]
+    assert [p["method"] for p in methods_paragraphs(results, summary, "206", rule, "b")] == ["b", "a", "c"]
+    v1 = methods_paragraphs(results, summary | {"pipeline_version": "0.7.0", "method_b": None}, "206", rule, "a")
+    assert [p["method"] for p in v1] == ["a", "c"] and all("Cardia v1" in p["text"] for p in v1)
 
 
 def test_zip_bundle(client, heart):
@@ -177,7 +144,7 @@ def test_zip_bundle(client, heart):
         first = manifest["slices"][0]
         original = next(f for f in first["files"] if "/original." in f)
         assert hashlib.sha256(z.read(root + original)).hexdigest() == first["image_sha256"]
-        for layer in ("a_dead", "b_dead", "b_probability", "c_dead", "c_stain_missing"):
+        for layer in ("a_dead", "b_dead", "b_probability", "c_dead", "c_paleness"):
             assert any(f.endswith(f"/layers/{layer}.png") for f in first["files"]), layer
         assert "DEMO DATA" in z.read(root + "README.txt").decode()
 

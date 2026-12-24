@@ -6,4 +6,6 @@ and export (CSV, the ZIP bundle and the Methods paragraph). Start it with `uv ru
 The contract is `cardia_api/openapi.json`; README.md in this folder explains it for the UI.
 """
 
-API_VERSION = "0.8.0"  # 0.8.0: three methods (B is DBSCAN + RF, the stain ratio is C); the contract's version
+API_VERSION = (
+    "0.9.0"  # 0.9.0: pipeline 2 (U-Net, boosted trees, colour rule), with border tissue; the contract's version
+)
