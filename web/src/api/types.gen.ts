@@ -366,6 +366,8 @@ export interface StudyHeart {
   method_a_dead_pct: number | null;
   method_b_dead_pct: number | null;
   method_c_dead_pct: number | null;
+  /** Dead share of the muscle in the AI-assisted tracings, the reference (not expert-checked) */
+  traced_dead_pct: number | null;
 }
 
 /** The hearts the pipeline was checked on (PLAN.md §1d), as context for a report. Compare a heart with them only when it was measured with the same pipeline version and model files. */

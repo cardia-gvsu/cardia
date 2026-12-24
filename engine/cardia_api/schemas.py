@@ -386,6 +386,10 @@ class StudyHeart(Model):
     method_a_dead_pct: float | None
     method_b_dead_pct: float | None
     method_c_dead_pct: float | None
+    traced_dead_pct: float | None = Field(
+        default=None,
+        description="Dead share of the muscle in the AI-assisted tracings, the reference (not expert-checked)",
+    )
 
 
 class StudySet(Model):

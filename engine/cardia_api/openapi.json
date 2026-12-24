@@ -4253,6 +4253,18 @@
               }
             ],
             "title": "Method C Dead Pct"
+          },
+          "traced_dead_pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Traced Dead Pct",
+            "description": "Dead share of the muscle in the AI-assisted tracings, the reference (not expert-checked)"
           }
         },
         "type": "object",
@@ -4262,7 +4274,8 @@
           "total_weight_mg",
           "method_a_dead_pct",
           "method_b_dead_pct",
-          "method_c_dead_pct"
+          "method_c_dead_pct",
+          "traced_dead_pct"
         ],
         "title": "StudyHeart"
       },

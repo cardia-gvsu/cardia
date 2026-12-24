@@ -275,6 +275,8 @@ Fixed settings (`CFG`): `seed=42`, `paper_target_linear=0.88`, `hole_small_frac=
 
 ### 2h. Evidence and known limits
 
+*Version 1 only. The references here (Ref-0, Ref-1, Ref-YHS: a fixed brightness cut-off) are retired; the reference is now the AI-assisted tracings (§14b).*
+
 *Historical: the Method B column below is the retired a\* cut. The scorecard now scores the three current methods (README table); their limits are in §2e and below for A, §2j for B and §2i for C.*
 
 Phase 0 scorecard (2026-11-23, `engine/training/scorecard.py`): both methods as the engine runs them, every number held out (A: each heart scored by a forest trained on the other 7; B: each time-control heart with the cut chosen on the other two). Full table in the README.
@@ -573,6 +575,8 @@ Phase A is done; only Phase B is left. Phase A needed nothing from anyone outsid
 
 ## 12. Risks
 
+*Written for version 1. Version 2's limits are in §14e.*
+
 - **Methods A and B read time-control hearts high** (§2h limit 1, §2j). Method C, shown apart, reads them closest to YHS. The methods are shown side by side, with a warning where they are 30 points or more apart (§2g).
 - **Three numbers can confuse users.** Clear labels ("Method A: K-Means + RF", "Method B: DBSCAN + RF", "Method C: stain ratio"), one headline method, C shown apart as a colour rule, and the Learn module 10 explanation. Once the team chooses, the other methods move to a hidden "compare" setting or are removed.
 - **Shadows flip verdicts** (Methods A and B: 41% and 29% of dead pixels under a mild shadow; Method C steady at 0.14%). Scanner input helps but does not remove fold shadows. Mitigations: Phase 0 variants, the shadow warning, the scanning guide.
@@ -597,7 +601,7 @@ Phase A is done; only Phase B is left. Phase A needed nothing from anyone outsid
 6. **Platforms for the pilot:** the web app on macOS (decided 2026-11-20). Which browsers count as supported, and whether lab Windows PCs join through the web app before the desktop phase?
 7. ~~Languages in wave 1~~: dropped (2026-11-23, D10).
 8. ~~3D model source~~: decided 2026-11-26 (D15): two Sketchfab models under CC BY 4.0, over the heart modelled in code, which keeps the §3f part ids.
-9. **Which method to move forward with, A, B or C, and how to decide.** Proposed rule ◇: when Ref-2 tracings arrive, pick the method with the best Dice and heart MAE against Ref-2, with the YHS time-control check as a tie-breaker. Until then all three run.
+9. *Settled by D16.* **Which method to move forward with, A, B or C, and how to decide.** Proposed rule ◇: when Ref-2 tracings arrive, pick the method with the best Dice and heart MAE against Ref-2, with the YHS time-control check as a tie-breaker. Until then all three run.
 10. **Default headline method** while all three run: A (current default ◇), B or C?
 11. **Which ◇ proposals to accept** (§1k, §1f, §3e, §4 rollout, §8 pass rules).
 12. **Public repo and derived files: decided 2026-11-23, they are committed.** The study scans and `.out` files (already public in the research repo), the frozen models, the hand-marked hole outlines, the notebook's saved masks and results, and the golden set are in git. GVSU shared the data with us to use as we like, including deploying it (confirmed 2026-11-28): it is private but not secret. Left out: the notebook itself (22 MB) and its caches. Cloud sync follows §5.
@@ -614,7 +618,7 @@ Version 1's forests were taught by colour groups and tuned against a fixed brigh
 
 ### 14b. Labels
 
-30 slices, each traced 3 to 5 times by an AI model and combined pixel by pixel (`ml/labels/`, checksummed). Classes: not tissue, living, dead, border, non-muscle. No expert has validated them and no human tracing could be had, so the only claim allowed is **"agrees with AI-assisted tracing"**. The tracers did not see earlier results, but could see which heart numbers were controls.
+30 slices, each traced 3 to 5 times by an AI model and combined pixel by pixel (`ml/labels/`, checksummed). Classes: not tissue, living, dead, border, non-muscle. They are the only reference now: the brightness cut-off files (`.out`, Ref-0, Ref-1, Ref-YHS) are used nowhere, and each slice's traced percentages are in `reference/tracings.csv`. No expert has validated them and no human tracing could be had, so the only claim allowed is **"agrees with AI-assisted tracing"**. The tracers did not see earlier results, but could see which heart numbers were controls.
 
 ### 14c. Test
 

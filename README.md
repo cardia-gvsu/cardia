@@ -17,8 +17,8 @@ Cardia measures infarct size on scanned TTC heart slices automatically, and teac
 | `cloud/` | The Supabase schema for cloud sync, with row-level security per workspace (off until the project's keys exist) | yes |
 | `deploy/` | The public demo: server setup, Caddy (HTTPS on sslip.io) and the systemd service; `.github/workflows/deploy.yml` redeploys on every push to `main` | yes |
 | `scripts/` | `setup.sh`, `check_data.py`, `study-data.sha256` | yes |
-| `data/` | GVSU study scans and `.out` reference files (41 files, checked by SHA-256). Private but not secret: GVSU shared them for us to use as we like, deployment included | yes |
-| `reference/` | The golden set (`golden/`): what the engine must reproduce. `v1/`: version 1's outputs and the notebook's saved results | yes, except the notebook (team Drive) |
+| `data/` | GVSU study scans, and the old `.out` files that nothing uses any more (41 files, checked by SHA-256). Private but not secret: GVSU shared them for us to use as we like, deployment included | yes |
+| `reference/` | The golden set (`golden/`): what the engine must reproduce. `tracings.csv`: the reference percentages. `v1/`: version 1's outputs and the notebook's saved results | yes, except the notebook (team Drive) |
 
 ## Quick start
 
@@ -61,8 +61,8 @@ Re-run `scripts/setup.sh` whenever something seems off. It must print only `ok` 
 ## Study data at a glance
 
 * 30 slices from 8 hearts. All are RGB TIFFs, about 300–700 px per side, and tagged 1200 dpi (0.0212 mm per pixel).
-* References: Ref-0 is the professor's `*InfSize.out` for all 8 hearts. Ref-YHS (`*InfSizeYHS.out`) covers hearts 109, 119 and 129, 11 slices in total.
-* AI-assisted tracings of all 30 slices, 3 to 5 per slice and combined, in `ml/labels/`. They are what the methods learn from and are scored against; the `.out` files are not used.
+* **Reference: AI-assisted tracings** of all 30 slices, 3 to 5 per slice and combined, in `ml/labels/`; the percentages are in `reference/tracings.csv`. The methods learn from them, are scored against them, and the app shows them beside the study hearts. No expert has checked them.
+* The 11 `.out` files in `data/` come from a fixed brightness cut-off. They were version 1's reference and nothing uses them now; they stay as part of the data GVSU shared.
 
 ## The analysis, version 2 (2026-12-24)
 

@@ -7,6 +7,7 @@ import json
 import zipfile
 from pathlib import Path
 
+import numpy as np
 import pytest
 from apiutil import AUTH, make_client, scan, upload, wait
 
@@ -144,6 +145,31 @@ def test_the_study_set_matches_the_golden_set():
     )
     assert first.method_a_dead_pct == pytest.approx(expected)
     assert all(0 <= h.method_b_dead_pct <= 100 and 0 <= h.method_c_dead_pct <= 100 for h in study.hearts)
+
+
+def test_the_study_set_shows_what_the_tracings_say():
+    """The reference is the AI-assisted tracings in ml/labels, not the old brightness cut-off files."""
+    root = GOLDEN.parents[1]
+    with open(root / "reference" / "tracings.csv", newline="") as f:
+        rows = list(csv.DictReader(f))
+    assert len(rows) == 30
+    for r in rows:
+        with np.load(root / "ml" / "labels" / f"{r['slice']}.npz") as z:
+            truth = z["truth"]
+        muscle = np.isin(truth, (1, 2, 3)).sum()
+        assert float(r["dead_pct"]) == pytest.approx(100 * (truth == 2).sum() / muscle, abs=1e-3), r["slice"]
+        assert float(r["border_pct"]) == pytest.approx(100 * (truth == 3).sum() / muscle, abs=1e-3), r["slice"]
+    traced = {h.heart_id: round(h.traced_dead_pct, 1) for h in load().hearts}
+    assert traced == {
+        "108": 4.9,
+        "109": 0.7,
+        "119": 6.2,
+        "129": 7.7,
+        "206": 54.7,
+        "207": 51.5,
+        "208": 40.9,
+        "210": 25.9,
+    }
 
 
 def test_the_study_set_is_served(source):
