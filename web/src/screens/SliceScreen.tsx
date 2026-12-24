@@ -11,7 +11,9 @@ import {
   METHOD_KIND_LABEL,
   METHOD_LABEL,
   type MethodKey,
+  V1_NOTE,
   dateTime,
+  measuredByV1,
   missingMethodsNote,
   pct,
   range,
@@ -21,6 +23,7 @@ import { useTitle } from '../lib/hooks';
 import {
   type CompositionRow,
   CONFIDENCE_LABEL,
+  WHOLE,
   composition,
   confidenceOf,
   methodResult,
@@ -46,7 +49,7 @@ function CompositionTable({ rows, caption }: { rows: CompositionRow[]; caption: 
           <tr key={r.label}>
             <th scope="row">{r.label}</th>
             <td className="num">{area(r)}</td>
-            <td className="num">{r.label === 'Tissue' ? '' : pct(r.pctOfTissue)}</td>
+            <td className="num">{r.label === WHOLE ? '' : pct(r.pctOfTissue)}</td>
           </tr>
         ))}
       </tbody>
@@ -151,6 +154,7 @@ export function SliceScreen({ sliceId, heartKey }: { sliceId: string; heartKey?:
       <section className="card summary-line" aria-label="Summary">
         <p className="summary-text">{sliceSummary(r, headline)}</p>
         {missingMethodsNote(sliceMissing(r)) && <p className="fine">{missingMethodsNote(sliceMissing(r))}</p>}
+        {measuredByV1(r.pipeline_version) && <p className="note warn">{V1_NOTE}</p>}
         <div className="row">
           <span className={`badge confidence ${confidence}`}>Confidence: {CONFIDENCE_LABEL[confidence]}</span>
           {reasons.length === 0 ? (
@@ -180,7 +184,7 @@ export function SliceScreen({ sliceId, heartKey }: { sliceId: string; heartKey?:
           <section className="method-group" aria-label="Machine-learning methods, compared">
             <h2 className="method-group-title">
               {METHOD_KIND_LABEL.machine_learning}: A vs B
-              <span className="fine">same pixel features; K-Means or DBSCAN taught the forest</span>
+              <span className="fine">a neural network and boosted trees, taught by the same AI-assisted tracings</span>
             </h2>
             <div className="stack">
               {COMPARED.map((m) => (
@@ -192,14 +196,14 @@ export function SliceScreen({ sliceId, heartKey }: { sliceId: string; heartKey?:
             <section className="method-group" aria-label="Colour rule">
               <h2 className="method-group-title">
                 {METHOD_KIND_LABEL.colour_rule}
-                <span className="fine">a fixed rule on the red stain</span>
+                <span className="fine">a fixed rule on the red stain, shown as a check</span>
               </h2>
               <MethodBlock r={r} m={COLOUR_RULE} headline={COLOUR_RULE === headline} />
             </section>
           )}
-          <section className="card" aria-label="Holes and gaps">
-            <h2 className="section-title">Holes and gaps (every method)</h2>
-            <CompositionTable rows={sharedParts(r)} caption="Holes and gaps" />
+          <section className="card" aria-label="Not counted">
+            <h2 className="section-title">Not counted as muscle (Method A)</h2>
+            <CompositionTable rows={sharedParts(r)} caption="Not counted as muscle" />
           </section>
         </div>
       </div>

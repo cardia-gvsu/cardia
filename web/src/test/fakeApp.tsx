@@ -14,9 +14,9 @@ export const INFO: EngineInfo = {
   models_manifest_sha256: null,
   models: [],
   methods: [
-    { key: 'a', name: 'Method A: K-Means + RF', kind: 'machine_learning', dead_rule: 'p ≥ 0.5', unsure_rule: 'unsure: 0.35 < p < 0.65', range_shown: false },
-    { key: 'b', name: 'Method B: DBSCAN + RF', kind: 'machine_learning', dead_rule: 'p ≥ 0.5', unsure_rule: 'unsure: 0.35 < p < 0.65', range_shown: false },
-    { key: 'c', name: 'Method C: stain ratio', kind: 'colour_rule', dead_rule: 'stain log(R/G) < 0.309 and tint < 35.5°', unsure_rule: 'borderline: between 40% and 60% of the living stain', range_shown: true },
+    { key: 'a', name: 'Method A: U-Net', kind: 'machine_learning', dead_rule: 'dead is the most likely class', unsure_rule: 'unsure: under 0.6', range_shown: true },
+    { key: 'b', name: 'Method B: boosted trees', kind: 'machine_learning', dead_rule: 'dead is the most likely class', unsure_rule: 'unsure: under 0.6', range_shown: true },
+    { key: 'c', name: 'Method C: colour rule', kind: 'colour_rule', dead_rule: 'little stain, leaning cream', unsure_rule: 'marks no border', range_shown: false },
   ],
   layers: [],
   accepted_extensions: ['.tif', '.tiff', '.png', '.jpg', '.jpeg'],
@@ -34,7 +34,7 @@ export const SETTINGS: AppSettings = {
   watch_enabled: false,
 };
 
-/** Heart numbers with Method A at `a`, Method B at `b` and Method C at `c` (only C's range is shown). */
+/** Heart numbers with Method A at `a`, Method B at `b` and Method C at `c` (C marks no border, so it has no range). */
 export function summary(a: number, b: number, extra: Partial<HeartSummary> = {}, c = 10): HeartSummary {
   return {
     heart_id: '206',
@@ -45,9 +45,9 @@ export function summary(a: number, b: number, extra: Partial<HeartSummary> = {},
     pipeline_version: 'mock',
     models_manifest_sha256: null,
     mock: true,
-    method_a: { dead_pct: a, dead_mg: a * 3, unsure_pct: 1, range: { low_pct: a - 2, high_pct: a + 2, shown: false } },
-    method_b: { dead_pct: b, dead_mg: b * 3, unsure_pct: 2, range: { low_pct: b - 3, high_pct: b + 3, shown: false } },
-    method_c: { dead_pct: c, dead_mg: c * 3, borderline_pct: 2, range: { low_pct: c - 3, high_pct: c + 3, shown: true } },
+    method_a: { dead_pct: a, dead_mg: a * 3, border_pct: 2, unsure_pct: 1, range: { low_pct: a, high_pct: a + 2, shown: true } },
+    method_b: { dead_pct: b, dead_mg: b * 3, border_pct: 3, unsure_pct: 2, range: { low_pct: b, high_pct: b + 3, shown: true } },
+    method_c: { dead_pct: c, dead_mg: c * 3, borderline_pct: null, range: { low_pct: null, high_pct: null, shown: false } },
     ...extra,
   };
 }

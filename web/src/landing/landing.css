@@ -517,23 +517,23 @@
   mask-repeat: no-repeat;
 }
 .scan-outline {
-  -webkit-mask-image: url('/landing/210IS109-outline.png');
-  mask-image: url('/landing/210IS109-outline.png');
+  -webkit-mask-image: url('/landing/210IS138-outline.png');
+  mask-image: url('/landing/210IS138-outline.png');
   background: #fff8e8;
   filter: drop-shadow(0 0 3px rgb(255 240 200 / 0.9));
   clip-path: inset(0 0 calc((1 - var(--s1)) * 100%) 0);
 }
 .scan-dead {
-  -webkit-mask-image: url('/landing/210IS109-dead-a.png');
-  mask-image: url('/landing/210IS109-dead-a.png');
+  -webkit-mask-image: url('/landing/210IS138-dead-a.png');
+  mask-image: url('/landing/210IS138-dead-a.png');
   background:
     repeating-linear-gradient(135deg, rgb(47 102 179 / 0.85) 0 2px, transparent 2px 7px),
     rgb(47 102 179 / 0.28);
   clip-path: inset(0 0 calc((1 - var(--s2)) * 100%) 0);
 }
 .scan-dead-edge {
-  -webkit-mask-image: url('/landing/210IS109-dead-edge.png');
-  mask-image: url('/landing/210IS109-dead-edge.png');
+  -webkit-mask-image: url('/landing/210IS138-dead-edge.png');
+  mask-image: url('/landing/210IS138-dead-edge.png');
   background: #2f66b3;
   clip-path: inset(0 0 calc((1 - var(--s2)) * 100%) 0);
 }

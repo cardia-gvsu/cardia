@@ -116,7 +116,7 @@ export function Quality({ heart }: { heart: Heart }) {
           ? 'Slice area and weight can be compared once three or more slices have both.'
           : q.areaWeightR >= AREA_WEIGHT_R
             ? `Slice areas and weights agree (r = ${q.areaWeightR.toFixed(2)}).`
-            : `Slice areas and weights: r = ${q.areaWeightR.toFixed(2)}, below the ${AREA_WEIGHT_R} the study set reached.`}{' '}
+            : `Slice areas and weights: r = ${q.areaWeightR.toFixed(2)}, below the ${AREA_WEIGHT_R} Cardia looks for (the study hearts average 0.94).`}{' '}
         This is a research tool for guinea pig hearts; it does not diagnose anyone.
       </p>
     </section>
@@ -285,7 +285,8 @@ function StudyTable({ set }: { set: StudySet }) {
       </div>
       <p className="fine" style={{ marginTop: 8 }}>
         Pipeline {set.pipeline_version}, model files {shortHash(set.models_manifest_sha256)}. Each heart&apos;s % is its slices&apos;
-        %, weighted by slice weight, as for any heart here.
+        %, weighted by slice weight, as for any heart here. The methods learned from these hearts, so they fit them better
+        than a new heart.
       </p>
     </details>
   );

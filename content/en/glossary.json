@@ -1,9 +1,4 @@
 {
-  "a-star": {
-    "title": "a* (redness)",
-    "short": "The red–green number in Lab colour. TTC-stained living muscle has a high a*; pale dead muscle has a low a*. Methods A and B use it among their features.",
-    "lesson": 10
-  },
   "aorta": {
     "title": "Aorta",
     "short": "The body's largest artery. It leaves the left ventricle and carries oxygen-rich blood to the whole body, including the heart's own coronary arteries.",
@@ -39,20 +34,20 @@
     "short": "Keeping the person who measures from knowing which group each sample belongs to, so their hopes cannot nudge the result.",
     "lesson": 11
   },
-  "borderline-tissue": {
-    "title": "Borderline tissue (Method C)",
-    "short": "Pixels holding between 40% and 60% of the red stain of living muscle: not clearly dead, not clearly alive. They make up Method C's range.",
+  "boosted-trees": {
+    "title": "Boosted trees",
+    "short": "A machine-learning model made of many small decision trees grown one after another, each correcting the mistakes of those before. Method B uses it.",
+    "lesson": 10
+  },
+  "border-tissue": {
+    "title": "Border tissue",
+    "short": "Muscle between the clearly dead and the clearly living, usually pale pink. Cardia reports it beside the dead tissue, never inside it; it makes up the range.",
     "lesson": 10
   },
   "cardiac-cycle": {
     "title": "Cardiac cycle",
     "short": "One full heartbeat: the atria squeeze, then the ventricles, then everything relaxes and fills again.",
     "lesson": 2
-  },
-  "chroma": {
-    "title": "Chroma",
-    "short": "How colourful a pixel is, whatever its colour. Paper has almost none; stained tissue has a lot. Cardia uses it to find the tissue.",
-    "lesson": 10
   },
   "collateral": {
     "title": "Collateral vessels",
@@ -63,11 +58,6 @@
     "title": "Coronary arteries",
     "short": "The arteries that feed the heart muscle itself. They branch off the aorta just above the aortic valve: the right coronary artery (RCA) and the left, which splits into the LAD and the LCx.",
     "lesson": 5
-  },
-  "dbscan": {
-    "title": "DBSCAN",
-    "short": "A clustering method that finds dense crowds of similar points and leaves stragglers out, without being told how many groups to make. Method B used it once, during training, to find the palest and reddest pixel colours.",
-    "lesson": 10
   },
   "dead-mass": {
     "title": "Dead mass",
@@ -114,9 +104,14 @@
     "short": "A hollow pump made of muscle, about the size of a fist, that pushes blood around the body. It has four chambers.",
     "lesson": 1
   },
+  "held-out-test": {
+    "title": "Held-out test",
+    "short": "Testing a model only on examples it never saw while learning. Cardia measured each study heart with a model trained on the other seven.",
+    "lesson": 10
+  },
   "hole": {
     "title": "Hole",
-    "short": "A gap inside the slice that is not tissue, such as the chamber in the middle. Cardia's hole scorer decides which dark patches are real holes; unsure ones widen the range.",
+    "short": "A gap inside the slice that is not tissue, such as the chamber in the middle. Holes are left out of every percentage.",
     "lesson": 10
   },
   "infarct": {
@@ -134,16 +129,6 @@
     "short": "Too little blood flow to a tissue, so it gets too little oxygen. In the heart, the starved muscle stops squeezing within about a minute and starts to die after about 20 minutes.",
     "lesson": 5
   },
-  "k-means": {
-    "title": "K-Means",
-    "short": "A method that sorts data points into a chosen number of groups by similarity. Method A used it once, during training, to sort pixels into red, pink and cream groups.",
-    "lesson": 10
-  },
-  "lab-colour": {
-    "title": "Lab colour (CIE L*a*b*)",
-    "short": "A way of describing colour with three numbers: L* is lightness, a* goes from green to red, b* from blue to yellow. Distances in it roughly match how different colours look to us.",
-    "lesson": 10
-  },
   "lad": {
     "title": "LAD (left anterior descending artery)",
     "short": "The coronary artery that runs down the front of the heart. It feeds the front wall of the left ventricle, much of the septum and the apex.",
@@ -160,18 +145,18 @@
     "lesson": 10
   },
   "method-a": {
-    "title": "Method A: K-Means + RF",
-    "short": "One of Cardia's two machine-learning methods: a random forest, taught by K-Means colour groups, looks at 22 numbers per pixel and calls it dead when the probability is 0.5 or more.",
+    "title": "Method A: U-Net",
+    "short": "Cardia's main method: a neural network, fine-tuned on AI-assisted tracings of the study slices, that decides what every pixel is. On hearts it had not seen it was 1.8 points from the tracings on average.",
     "lesson": 10
   },
   "method-b": {
-    "title": "Method B: DBSCAN + RF",
-    "short": "Cardia's other machine-learning method: the same 22 numbers per pixel and the same kind of random forest as Method A, but taught by DBSCAN colour groups. Shown side by side with Method A.",
+    "title": "Method B: boosted trees",
+    "short": "Cardia's second machine-learning method, shown as a check: boosted decision trees on 30 numbers per pixel, taught by the same tracings as Method A.",
     "lesson": 10
   },
   "method-c": {
-    "title": "Method C: stain ratio",
-    "short": "Cardia's colour rule, with no machine learning: a pixel is dead when it holds less than half the red stain of living muscle and its colour leans cream. Shadows don't change it.",
+    "title": "Method C: colour rule",
+    "short": "Three fixed cut-offs on the red stain, with no machine learning: little stain, leaning cream, is dead. It is the score the other methods have to beat, never the result.",
     "lesson": 10
   },
   "myocardial-infarction": {
@@ -183,6 +168,16 @@
     "title": "Myocardium",
     "short": "The heart muscle: the thick middle layer of the heart wall that does the squeezing. It is the tissue that dies in a heart attack, and the tissue Cardia measures.",
     "lesson": 1
+  },
+  "neural-network": {
+    "title": "Neural network",
+    "short": "A model with millions of adjustable numbers that learns from examples what to look for, instead of being told. Method A is one.",
+    "lesson": 10
+  },
+  "optical-density": {
+    "title": "Optical density",
+    "short": "How much light something absorbs, on a scale where twice the stain gives twice the number. A shadow adds the same amount to every colour, so it can be subtracted away.",
+    "lesson": 12
   },
   "pci": {
     "title": "PCI (percutaneous coronary intervention)",
@@ -204,14 +199,9 @@
     "short": "The short loop from the right ventricle through the lungs and back to the left atrium. Blood drops off carbon dioxide and picks up oxygen.",
     "lesson": 3
   },
-  "random-forest": {
-    "title": "Random forest",
-    "short": "A machine-learning model made of many decision trees that vote. The forests of Methods A and B give every tissue pixel a probability of being dead.",
-    "lesson": 10
-  },
   "range": {
     "title": "Range",
-    "short": "The lowest and highest infarct percentage the method can defend: the low end counts only clearly dead tissue, the high end also counts borderline tissue and uncertain holes.",
+    "short": "The low end counts dead tissue alone; the high end counts dead and border tissue together. Shown for Methods A and B.",
     "lesson": 10
   },
   "rca": {
@@ -271,12 +261,12 @@
   },
   "tiff": {
     "title": "TIFF",
-    "short": "An image file format that keeps every pixel exactly as the scanner saw it. Cardia's settings were all chosen on TIFF scans, so PNG and JPG files are marked as unvalidated input.",
+    "short": "An image file format that keeps every pixel exactly as the scanner saw it. Cardia learned from TIFF scans only, so PNG and JPG files are marked as unvalidated input.",
     "lesson": 10
   },
   "tissue-mask": {
     "title": "Tissue mask",
-    "short": "The map of which pixels are heart tissue and which are paper, holes or ruler. Every percentage is a share of the tissue mask.",
+    "short": "The map of which pixels are heart muscle and which are paper, holes, fat, valves or vessels. Every percentage is a share of the muscle.",
     "lesson": 10
   },
   "ttc": {
@@ -284,9 +274,14 @@
     "short": "A colourless stain. Enzymes in living cells turn it into red formazan; dead cells have lost those enzymes and stay pale. So in a stained slice, red means alive and pale means dead.",
     "lesson": 8
   },
+  "u-net": {
+    "title": "U-Net",
+    "short": "A neural network made for medical images. It shrinks a picture to see the wide context, then enlarges it again to say what every single pixel is.",
+    "lesson": 10
+  },
   "unsure-tissue": {
     "title": "Unsure tissue (Methods A and B)",
-    "short": "Pixels whose probability of being dead is between 0.35 and 0.65. If more than 15% of a slice is unsure by Method A, Cardia flags the slice.",
+    "short": "Pixels whose most likely answer has a probability under 0.6. If more than 15% of the muscle is unsure by Method A, Cardia flags the slice.",
     "lesson": 10
   },
   "valve": {

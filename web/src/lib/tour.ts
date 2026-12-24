@@ -55,7 +55,7 @@ export const TOUR: TourStep[] = [
   {
     id: 'numbers',
     title: 'Three methods, three numbers',
-    body: 'Each method gives the dead tissue as a % of the heart. Methods A (K-Means + random forest) and B (DBSCAN + random forest) are machine learning and sit side by side to compare; Method C (the stain ratio) is a colour rule, shown apart. They draw the line between dead and alive in different places and can disagree a lot. Until expert tracings settle which is closer, Cardia shows all three. Learn module 10 explains why.',
+    body: 'Each method gives the dead tissue as a % of the heart. Method A, a neural network (U-Net), is the main number. Method B (boosted trees) learned from the same tracings, and Method C is a colour rule with no machine learning; both are there as a check. When they agree you can be more at ease; when they are far apart, Cardia warns you. Learn module 10 explains how they work and how they were tested.',
     on: ['heart'],
     target: ['numbers'],
   },
@@ -77,7 +77,7 @@ export const TOUR: TourStep[] = [
   {
     id: 'layers',
     title: 'See what each method saw',
-    body: 'Turn layers on and off over the scan: the tissue outline, the holes, and the dead tissue each method found. The heatmaps show Method A’s and Method B’s probability of dead for every pixel. Zoom in, or compare two views side by side with the divider.',
+    body: 'Turn layers on and off over the scan: the muscle, the holes, and the dead and border tissue each method found. The heatmaps show Method A’s and Method B’s probability of dead for every pixel. Zoom in, or compare two views side by side with the divider.',
     on: ['slice'],
     target: ['layers'],
   },

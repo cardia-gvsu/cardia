@@ -276,16 +276,16 @@ export function SettingsScreen() {
           <Section
             id="reports"
             title="Headline method"
-            intro={`All three methods run on every slice and reports always show them: Methods A and B, the two machine-learning methods, side by side, and Method C, a colour rule with no machine learning, apart. The headline method is the one reports lead with. Method A is the default.${shared ? ' The Methods paragraph and exported files always lead with Method A here.' : ''}`}
+            intro={`All three methods run on every slice and reports always show them. Reports lead with the headline method: Method A, the neural network, which came closest to the tracings when it was tested on hearts it had not seen. Method B can lead instead. Method C is a colour rule with no machine learning; it is a check and never leads.${shared ? ' The Methods paragraph and exported files always lead with Method A here.' : ''}`}
           >
             <div className="choices" role="radiogroup" aria-label="Headline method">
-              {info.methods.map((m) => (
+              {info.methods.filter((m) => m.kind === 'machine_learning').map((m) => (
                 <label key={m.key} className="choice">
                   <input
                     type="radio"
                     name="headline"
                     checked={settings.headline_method === m.key}
-                    onChange={() => void set({ headline_method: m.key })}
+                    onChange={() => void set({ headline_method: m.key as AppSettings['headline_method'] })}
                   />
                   <span>
                     <strong>

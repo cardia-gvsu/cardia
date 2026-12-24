@@ -38,7 +38,6 @@ export function Empty({ title, children }: { title: string; children?: ReactNode
 function MethodNumbers({ method, summary, headline }: { method: MethodKey; summary: HeartSummary; headline: boolean }) {
   const m = heartMethod(summary, method);
   if (!m) return null;
-  const second = 'unsure_pct' in m ? m.unsure_pct : m.borderline_pct;
   return (
     <div className={`method ${method} ${headline ? 'headline' : ''}`}>
       <div className="method-name">
@@ -55,10 +54,24 @@ function MethodNumbers({ method, summary, headline }: { method: MethodKey; summa
           <dt>Dead mass</dt>
           <dd>{mg(m.dead_mg)}</dd>
         </div>
-        <div>
-          <dt>{method === COLOUR_RULE ? 'Borderline' : 'Unsure'}</dt>
-          <dd>{pct(second)}</dd>
-        </div>
+        {'border_pct' in m && m.border_pct !== null && (
+          <div>
+            <dt>Border</dt>
+            <dd>{pct(m.border_pct)}</dd>
+          </div>
+        )}
+        {'unsure_pct' in m && (
+          <div>
+            <dt>Unsure</dt>
+            <dd>{pct(m.unsure_pct)}</dd>
+          </div>
+        )}
+        {'borderline_pct' in m && m.borderline_pct !== null && (
+          <div>
+            <dt>Borderline</dt>
+            <dd>{pct(m.borderline_pct)}</dd>
+          </div>
+        )}
       </dl>
     </div>
   );
@@ -75,7 +88,7 @@ export function MethodsPanel({ summary, headline }: { summary: HeartSummary; hea
       <div className="method-group">
         <h3 className="method-group-title">
           {METHOD_KIND_LABEL.machine_learning}: A vs B
-          <span className="fine">same pixel features; K-Means or DBSCAN taught the forest</span>
+          <span className="fine">a neural network and boosted trees, taught by the same AI-assisted tracings</span>
         </h3>
         <div className="methods">
           {compared.map((m) => (
@@ -87,7 +100,7 @@ export function MethodsPanel({ summary, headline }: { summary: HeartSummary; hea
         <div className="method-group">
           <h3 className="method-group-title">
             {METHOD_KIND_LABEL.colour_rule}
-            <span className="fine">a fixed rule on the red stain</span>
+            <span className="fine">a fixed rule on the red stain, shown as a check</span>
           </h3>
           <div className="methods">
             <MethodNumbers method={COLOUR_RULE} summary={summary} headline={COLOUR_RULE === headline} />

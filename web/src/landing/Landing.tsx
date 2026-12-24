@@ -18,13 +18,13 @@ import './landing.css';
 
 const LandingScene = lazy(() => import('./LandingScene'));
 
-/** The real slice in the finale: heart 210, slice IS109, as the engine measured it (reference/golden). */
+/** The real slice in the finale: heart 210, slice IS138, as the engine measured it (reference/golden). */
 const FINALE = {
-  slice: '210-IS109',
+  slice: '210-IS138',
   methods: [
-    { id: 'a', name: 'Method A', detail: 'K-Means + RF', value: 31.2 },
-    { id: 'b', name: 'Method B', detail: 'DBSCAN + RF', value: 36.8 },
-    { id: 'c', name: 'Method C', detail: 'Stain ratio', value: 7.8 },
+    { id: 'a', name: 'Method A', detail: 'U-Net', value: 38.1 },
+    { id: 'b', name: 'Method B', detail: 'Boosted trees', value: 35.9 },
+    { id: 'c', name: 'Method C', detail: 'Colour rule', value: 30.9 },
   ],
 };
 
@@ -308,7 +308,7 @@ export function Landing() {
                     </dl>
                   </div>
                   <figure className="scan" aria-label={`Slice ${FINALE.slice} from the study set, with Method A's infarct outlined`}>
-                    <img src="/landing/210IS109.jpg" alt="" />
+                    <img src="/landing/210IS138.jpg" alt="" />
                     <div className="scan-mask scan-dead" />
                     <div className="scan-mask scan-dead-edge" />
                     <div className="scan-mask scan-outline" />
@@ -362,7 +362,7 @@ export function Landing() {
                     <span className="eyebrow">The course</span>
                     <strong>Learn how it works</strong>
                     <span className="door-text">
-                      Twelve short lessons from “what is a heart” to random forests, with a 3D heart, quizzes, streaks and XP.
+                      Twelve short lessons from “what is a heart” to neural networks, with a 3D heart, quizzes, streaks and XP.
                     </span>
                     <span className="door-go">Start learning →</span>
                   </a>

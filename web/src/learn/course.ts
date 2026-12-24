@@ -27,7 +27,7 @@ export const COURSE: ModuleInfo[] = [
   { module: 9, title: 'Traditional methods', summary: 'Tracing by hand, grey-level cut-offs, histology, and MRI in patients.', basics: false, tracks: ALL },
   { module: 10, title: 'How our app does it', summary: "Every step of Cardia's analysis, its two methods, and its limits.", basics: false, tracks: ALL },
   { module: 11, title: 'Good research practice', summary: 'Blinding, reproducibility, and the 3Rs.', basics: false, tracks: ALL },
-  { module: 12, title: 'Bonus for CS students', summary: 'Pixels, colour spaces, morphology and random forests, hands on.', basics: false, tracks: ['student'] },
+  { module: 12, title: 'Bonus for CS students', summary: 'Pixels, colour, boosted trees, neural networks and honest testing, hands on.', basics: false, tracks: ['student'] },
 ];
 
 export const TRACK_INFO: Record<Track, { name: string; description: string }> = {

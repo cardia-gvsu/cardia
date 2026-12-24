@@ -40,17 +40,17 @@ export function dateTime(iso: string | null | undefined): string {
 }
 
 export const METHOD_LABEL = {
-  a: 'Method A: K-Means + RF',
-  b: 'Method B: DBSCAN + RF',
-  c: 'Method C: stain ratio',
+  a: 'Method A: U-Net',
+  b: 'Method B: boosted trees',
+  c: 'Method C: colour rule',
 } as const;
 export const METHOD_SHORT = { a: 'Method A', b: 'Method B', c: 'Method C' } as const;
 export type MethodKey = keyof typeof METHOD_LABEL;
 /** Every method, in the order reports list them after the headline one. */
 export const METHODS: MethodKey[] = ['a', 'b', 'c'];
-/** The two machine-learning methods, compared side by side (the same 22 pixel features; K-Means vs DBSCAN teacher). */
+/** The two machine-learning methods, side by side: a neural network and boosted trees, taught by the same tracings. */
 export const COMPARED: [MethodKey, MethodKey] = ['a', 'b'];
-/** The colour rule: no machine learning, so it is shown apart from the compared pair. */
+/** The colour rule: no machine learning, so it is a check shown apart from the compared pair, never the headline. */
 export const COLOUR_RULE: MethodKey = 'c';
 export const METHOD_KIND_LABEL = {
   machine_learning: 'Machine learning',
@@ -69,14 +69,23 @@ export function methodOrder(headline: MethodKey, has: (m: MethodKey) => boolean 
 }
 
 /**
- * Shown where results were stored by an earlier pipeline and so lack a method: Method B (DBSCAN + RF) came with
- * pipeline 0.6.0, Method C (the stain ratio, then called Method B) with 0.5.0.
+ * Shown where results were stored by an earlier pipeline and so lack a method: Method B came with pipeline
+ * 0.6.0, Method C with 0.5.0.
  */
 export function missingMethodsNote(missing: MethodKey[]): string | null {
   if (missing.length === 0) return null;
   const names = missing.map((m) => METHOD_SHORT[m]).join(' and ');
   return `Analysed with an earlier pipeline, so ${names} ${missing.length === 1 ? 'is' : 'are'} not shown. To get ${missing.length === 1 ? 'it' : 'them'}, move the heart to the trash, then import its scans again (the trash keeps the old results for 30 days).`;
 }
+
+/** Whether a result was measured by Cardia v1 (pipeline 0.x), whose three methods were different ones. */
+export function measuredByV1(pipelineVersion: string | null | undefined): boolean {
+  return pipelineVersion?.startsWith('0.') ?? false;
+}
+
+/** Shown with a result Cardia v1 measured. The engine measures them again when it starts, if it has the scan. */
+export const V1_NOTE =
+  'Measured by Cardia v1, whose methods were different: A was K-Means + random forest, B was DBSCAN + random forest and C was a stain-ratio rule. These numbers are not comparable with newer ones. Import the scans again to measure them with the current methods.';
 
 export const STAGE_LABEL: Record<string, string> = {
   reading: 'Reading the scan',
@@ -89,7 +98,7 @@ export const STAGE_LABEL: Record<string, string> = {
 
 export const QC_LABEL: Record<string, string> = {
   unvalidated_input: 'Not a TIFF: unvalidated input',
-  many_unsure: 'Method A: more than 15% of the tissue is unsure',
+  many_unsure: 'Method A: more than 15% of the muscle is unsure',
   holes_removed: 'Holes removed',
   uncertain_holes: 'Possible holes kept as tissue',
   weights_missing: 'Some slice weights are missing: weighted by tissue area',

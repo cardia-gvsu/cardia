@@ -13,8 +13,8 @@ export interface Reason {
 
 /**
  * The gap between a slice's highest and lowest dead % at which Cardia warns, in percentage points (PLAN.md
- * §2g). The methods differ a little on every slice, so this marks only the bad cases: 3 of the 30 study
- * slices (119IS80, 129IS137 and 210IS67, 38 to 62 points apart); the next widest gap is 29.
+ * §2g). The methods differ a little on every slice, so this marks only the bad cases. None of the 30 study
+ * slices reaches it (the widest gap is 14 points), so a slice that does is unlike the ones Cardia learned from.
  */
 export const DISAGREE_PP = 30;
 
@@ -41,11 +41,11 @@ export function sliceReasons(
   if (gap !== null && gap >= DISAGREE_PP)
     out.push({ key: 'methods_disagree', text: `The methods are ${gap.toFixed(0)} points apart on this slice: check it by eye before using any of its numbers` });
   if (r.qc_flags.includes('many_unsure'))
-    out.push({ key: 'many_unsure', text: 'Method A is unsure about more than 15% of the tissue' });
+    out.push({ key: 'many_unsure', text: 'Method A is unsure about more than 15% of the muscle' });
   if (r.qc_flags.includes('uncertain_holes'))
     out.push({ key: 'uncertain_holes', text: 'Some dark areas may be holes; they were kept as tissue' });
   if (r.qc_flags.includes('unvalidated_input'))
-    out.push({ key: 'unvalidated_input', text: 'Not a TIFF scan: every setting was chosen on TIFF scans' });
+    out.push({ key: 'unvalidated_input', text: 'Unlike the scans Cardia was checked on (not a TIFF, or a very large image)' });
   if (weightMg === null) out.push({ key: 'no_weight', text: 'No slice weight, so no dead mass' });
   return out;
 }
@@ -85,7 +85,7 @@ export function sliceOrder(r: SliceResult, headline: MethodKey): MethodKey[] {
   return methodOrder(headline, (m) => methodResult(r, m) != null);
 }
 
-/** "30.2% of the tissue is dead by Method A (Method B: 28.0%; Method C: 24.1%, range 21.0–27.3%)." */
+/** "30.2% of the muscle is dead by Method A (Method B: 28.0%; Method C: 24.1%, range 21.0–27.3%)." */
 export function sliceSummary(r: SliceResult, headline: MethodKey): string {
   const [first, ...others] = sliceOrder(r, headline);
   const withRange = (m: MethodKey) => {
@@ -95,7 +95,7 @@ export function sliceSummary(r: SliceResult, headline: MethodKey): string {
   const h = methodResult(r, first);
   if (!h || h.dead_pct === null) return 'No tissue was found in this scan.';
   const rest = others.map((m) => `${METHOD_SHORT[m]}: ${pct(methodResult(r, m)?.dead_pct ?? null)}${withRange(m)}`).join('; ');
-  let s = `${pct(h.dead_pct)} of the tissue is dead by ${METHOD_SHORT[first]}${withRange(first)}${rest ? ` (${rest})` : ''}.`;
+  let s = `${pct(h.dead_pct)} of the muscle is dead by ${METHOD_SHORT[first]}${withRange(first)}${rest ? ` (${rest})` : ''}.`;
   const holes = r.tissue.holes_removed_px > 0;
   if (holes) s += ' Holes were removed.';
   if (r.tissue.holes_uncertain_px > 0) s += ' Some possible holes were kept as tissue.';
@@ -106,52 +106,60 @@ export interface CompositionRow {
   label: string;
   px: number | null;
   mm2: number | null;
-  /** Share of the method's tissue. */
+  /** Share of the method's muscle. */
   pctOfTissue: number | null;
 }
 
 const mm2 = (px: number | null, perPx: number | null) => (px === null || perPx === null ? null : px * perPx);
 
-/** What the slice is made of, for one method (all three read the same tissue). */
+/**
+ * What the slice is made of, for one method. Each method finds its own muscle; results stored before pipeline
+ * 2.0.0 shared one tissue area (`muscle_px` is null), and marked no border.
+ */
 export function composition(r: SliceResult, m: MethodKey): CompositionRow[] {
-  const per = r.mm2_per_px;
-  const tissue = r.tissue.tissue_px;
-  if (m === 'c') {
-    const c = r.method_c;
-    if (!c) return [];
-    const alive = Math.max(0, tissue - c.dead_px);
-    return [
-      { label: 'Tissue', px: tissue, mm2: mm2(tissue, per), pctOfTissue: tissue ? 100 : null },
-      { label: 'Dead', px: c.dead_px, mm2: mm2(c.dead_px, per), pctOfTissue: c.dead_pct },
-      { label: 'Alive', px: alive, mm2: mm2(alive, per), pctOfTissue: tissue ? (100 * alive) / tissue : null },
-      { label: 'Borderline (40–60% of the stain)', px: c.borderline_px, mm2: mm2(c.borderline_px, per), pctOfTissue: c.borderline_pct },
-    ];
-  }
-  const x = m === 'a' ? r.method_a : r.method_b;
+  const x = methodResult(r, m);
   if (!x) return [];
-  const share = (p: number | null) => (p === null || tissue === 0 ? null : p);
-  const deadPx = x.dead_px;
-  const unsurePct = x.unsure_pct;
-  const unsurePx = unsurePct === null ? null : Math.round((unsurePct / 100) * tissue);
-  const alivePx = Math.max(0, tissue - deadPx);
-  return [
-    { label: 'Tissue', px: tissue, mm2: mm2(tissue, per), pctOfTissue: tissue ? 100 : null },
-    { label: 'Dead', px: deadPx, mm2: mm2(deadPx, per), pctOfTissue: share(x.dead_pct) },
-    { label: 'Alive', px: alivePx, mm2: mm2(alivePx, per), pctOfTissue: tissue ? (100 * alivePx) / tissue : null },
-    { label: 'Unsure (inside the above)', px: unsurePx, mm2: mm2(unsurePx, per), pctOfTissue: unsurePct },
+  const per = r.mm2_per_px;
+  const muscle = x.muscle_px ?? r.tissue.tissue_px;
+  const row = (label: string, px: number | null, share: number | null): CompositionRow => ({
+    label,
+    px,
+    mm2: mm2(px, per),
+    pctOfTissue: muscle === 0 ? null : share,
+  });
+  const border = 'border_px' in x ? x.border_px : null;
+  const alive = Math.max(0, muscle - x.dead_px - (border ?? 0));
+  const rows = [
+    row(WHOLE, muscle, 100),
+    row('Dead', x.dead_px, x.dead_pct),
+    row('Alive', alive, (100 * alive) / muscle),
   ];
+  if ('border_px' in x && border !== null) rows.splice(2, 0, row('Border', border, x.border_pct));
+  if ('unsure_pct' in x) {
+    const unsure = x.unsure_pct === null ? null : Math.round((x.unsure_pct / 100) * muscle);
+    rows.push(row('Unsure (inside the above)', unsure, x.unsure_pct));
+  } else if (x.borderline_pct !== null) rows.push(row('Borderline (40–60% of the stain)', x.borderline_px, x.borderline_pct));
+  return rows;
 }
 
-/** Shared parts of the slice, the same for every method. */
+/** The row the other rows are parts of. */
+export const WHOLE = 'Muscle';
+
+/** Parts of the slice that are not counted, as Method A finds them. The last two exist only in older results. */
 export function sharedParts(r: SliceResult): CompositionRow[] {
   const per = r.mm2_per_px;
   const t = r.tissue;
-  const of = (px: number) => (t.tissue_px ? (100 * px) / t.tissue_px : null);
-  return [
-    { label: 'Holes removed', px: t.holes_removed_px, mm2: mm2(t.holes_removed_px, per), pctOfTissue: of(t.holes_removed_px) },
-    { label: 'Possible holes kept as tissue', px: t.holes_uncertain_px, mm2: mm2(t.holes_uncertain_px, per), pctOfTissue: of(t.holes_uncertain_px) },
-    { label: 'Gaps filled in as tissue', px: t.filled_px, mm2: mm2(t.filled_px, per), pctOfTissue: of(t.filled_px) },
-  ];
+  const row = (label: string, px: number): CompositionRow => ({
+    label,
+    px,
+    mm2: mm2(px, per),
+    pctOfTissue: t.tissue_px ? (100 * px) / t.tissue_px : null,
+  });
+  const rows = [row('Holes removed', t.holes_removed_px)];
+  if (t.non_muscle_px > 0) rows.push(row('Not muscle (fat, valves, vessels)', t.non_muscle_px));
+  if (t.holes_uncertain_px > 0) rows.push(row('Possible holes kept as tissue', t.holes_uncertain_px));
+  if (t.filled_px > 0) rows.push(row('Gaps filled in as tissue', t.filled_px));
+  return rows;
 }
 
 /** Pearson correlation; null with fewer than three pairs or no spread. */
@@ -171,7 +179,7 @@ export function correlation(xs: number[], ys: number[]): number | null {
   return sxx === 0 || syy === 0 ? null : sxy / Math.sqrt(sxx * syy);
 }
 
-/** The bar the study set reached: mean within-heart r of slice area against weight (PLAN.md §8). */
+/** The bar for r of slice area against weight within a heart (PLAN.md §8). The study hearts average 0.94. */
 export const AREA_WEIGHT_R = 0.95;
 
 export interface HeartQuality {
@@ -191,8 +199,8 @@ export function heartQuality(slices: HeartSlice[], results: (SliceResult | undef
   const unsure = count('many_unsure');
   const notTiff = count('unvalidated_input');
   const holes = count('uncertain_holes');
-  if (unsure) reasons.push({ key: 'many_unsure', text: `${plural(unsure, 'slice')} where Method A is unsure about more than 15% of the tissue` });
-  if (notTiff) reasons.push({ key: 'unvalidated_input', text: `${plural(notTiff, 'slice')} not scanned as TIFF` });
+  if (unsure) reasons.push({ key: 'many_unsure', text: `${plural(unsure, 'slice')} where Method A is unsure about more than 15% of the muscle` });
+  if (notTiff) reasons.push({ key: 'unvalidated_input', text: `${plural(notTiff, 'slice')} unlike the scans Cardia was checked on (not a TIFF, or a very large image)` });
   if (holes) reasons.push({ key: 'uncertain_holes', text: `${plural(holes, 'slice')} with possible holes kept as tissue` });
   const flagged = slices.filter((s) => disagrees(s) || s.qc_flags.some((f) => f !== 'holes_removed')).length;
 
