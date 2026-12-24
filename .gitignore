@@ -10,7 +10,6 @@ reference/v1/results_local/new_photos/
 
 # The U-Net (98 MB): a GitHub release asset, downloaded and checked by engine/ttc_pipeline/models.py
 engine/models/unet/unet.onnx
-ml/final/
 
 # --- Python ---
 .venv/
