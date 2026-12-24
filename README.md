@@ -61,7 +61,7 @@ Re-run `scripts/setup.sh` whenever something seems off. It must print only `ok` 
 ## Study data at a glance
 
 * 30 slices from 8 hearts. All are RGB TIFFs, about 300–700 px per side, and tagged 1200 dpi (0.0212 mm per pixel).
-* **Reference: AI-assisted tracings** of all 30 slices, 3 to 5 per slice and combined, in `ml/labels/`; the percentages are in `reference/tracings.csv`. The methods learn from them, are scored against them, and the app shows them beside the study hearts. No expert has checked them.
+* **Reference: AI-assisted tracings** of all 30 slices, 3 to 5 per slice and combined, in `ml/labels/`, made under the rule in [`ml/TRACING_RULE.md`](ml/TRACING_RULE.md); the percentages are in `reference/tracings.csv`. The methods learn from them, are scored against them, and the app shows them beside the study hearts. No expert has checked them.
 * The 11 `.out` files in `data/` come from a fixed brightness cut-off. They were version 1's reference and nothing uses them now; they stay as part of the data GVSU shared.
 
 ## The analysis, version 2 (2026-12-24)
@@ -90,3 +90,11 @@ Where things are: [`ml/`](ml/README.md) trains and compares the models and write
 **Results stored by version 1** (pipeline 0.x) are measured again when the engine starts, if it still has the scan. Until then the app says they are not comparable.
 
 Version 1 (K-Means + RF, DBSCAN + RF, stain ratio) learned from a fixed brightness cut-off instead of tracings, and read the control hearts as up to 34% dead. Its code and full scores are in git history before this change; its outputs are in `reference/v1/`.
+
+## License
+
+The code and the tracing rule are under the [MIT License](LICENSE). It does **not** cover:
+
+* **The study photographs from GVSU, and files made from them:** `data/`, the tracings (`ml/labels/`, `reference/tracings.csv`), the trained models, and pictures and results that show or derive from the slices (`reference/`, `ml/results*/`). They are here so the results can be checked. Terms for reusing them are not settled yet, so please ask first.
+* **The 3D heart models** in `web/public/models/`, by their authors under CC BY 4.0 ([credits](web/public/models/CREDITS.md)).
+* Fonts and other third-party packages, which keep their own licenses.

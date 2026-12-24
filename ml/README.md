@@ -5,6 +5,11 @@ Finds the best way to measure dead tissue in the 30 TTC slices, learning from AI
 **What the labels are.** `labels/` holds the 3 to 5 independent AI tracings of each slice and their combination. No expert
 checked them, so every score here means "agrees with AI-assisted tracing", never "is accurate".
 
+**How they were traced.** [TRACING_RULE.md](TRACING_RULE.md) is the rule every tracer followed. Each slice was traced from
+scratch 3 times, each time by a new instance of the AI model working from coded photos. If the dead share differed by more
+than 5 points between runs, the slice got 2 more (5 slices), which makes 100 tracings. In the combined tracing a pixel takes
+the class most runs gave it, or border if there is no majority.
+
 ## Run it
 
 ```bash
